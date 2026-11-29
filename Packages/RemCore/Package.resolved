@@ -1,6 +1,14 @@
 {
-  "originHash" : "aa4a0fa0d40d57f7bc13f6e616ccc849237cdc0e89acac96ebc9bf241dfeb508",
+  "originHash" : "7b4a443994830901c64d73a2f8d9672c1b657d6bcb958002d9a139b312c93114",
   "pins" : [
+    {
+      "identity" : "labelkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/PeteRichardson/LabelKit.git",
+      "state" : {
+        "revision" : "a60788ba5684652efddf0302943eefbf28f7bb03"
+      }
+    },
     {
       "identity" : "pathkit",
       "kind" : "remoteSourceControl",

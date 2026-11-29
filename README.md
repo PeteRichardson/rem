@@ -17,8 +17,6 @@ and tags. `rem` is the command-line tool. It keeps the short forms of
 ## Requirements
 
 - macOS 15 or later, Swift 6
-- [LabelKit](https://github.com/PeteRichardson/LabelKit), checked out next to this
-  repository (`../LabelKit`)
 - An Apple Development certificate, to sign the CLI into the App Group
 
 ## Build and install

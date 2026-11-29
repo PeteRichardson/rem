@@ -14,8 +14,9 @@ let package = Package(
         .executable(name: "rem", targets: ["rem"]),
     ],
     dependencies: [
-        // LabelKit has no release tags yet, so it is a local sibling checkout.
-        .package(path: "../../../LabelKit"),
+        // LabelKit has no release tags yet, so it is pinned to a commit on main.
+        .package(url: "https://github.com/PeteRichardson/LabelKit.git",
+                 revision: "a60788ba5684652efddf0302943eefbf28f7bb03"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.3.0"),
     ],
     targets: [
