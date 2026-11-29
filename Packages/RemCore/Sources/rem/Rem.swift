@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import RemCore
+import SwiftData
 
 @main
 struct Rem: AsyncParsableCommand {
@@ -33,6 +34,9 @@ struct Rem: AsyncParsableCommand {
 
     static func main() async {
         let arguments = TAliases.rewrite(Array(CommandLine.arguments.dropFirst()))
+        // An open Rem app reloads when the CLI has saved a change.
+        let saves = SaveWatch()
+        defer { if saves.saved { StoreChangeSignal.post() } }
         do {
             var command = try parseAsRoot(arguments)
             if var asyncCommand = command as? AsyncParsableCommand {
@@ -41,8 +45,20 @@ struct Rem: AsyncParsableCommand {
                 try command.run()
             }
         } catch {
+            if saves.saved { StoreChangeSignal.post() }
             exit(withError: error)
         }
+    }
+}
+
+/// Records if any model context of this process saved.
+final class SaveWatch: @unchecked Sendable {
+    private(set) var saved = false
+    private var token: NSObjectProtocol?
+
+    init() {
+        token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil,
+                                                       queue: nil) { [unowned self] _ in saved = true }
     }
 }
 

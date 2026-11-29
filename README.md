@@ -18,6 +18,7 @@ and tags. `rem` is the command-line tool. It keeps the short forms of
 
 - macOS 15 or later, Swift 6
 - An Apple Development certificate, to sign the CLI into the App Group
+- For the Mac app: Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
 ## Build and install
 
@@ -47,6 +48,28 @@ rem --help                   # all commands and priorities
 Each item has a short hex ID. Any unique prefix of an ID is accepted.
 
 Set `REM_STORE` to a file path to use a test store in place of the shared store.
+
+## Mac app
+
+```sh
+make app             # make Rem.xcodeproj, then build Rem.app
+make install-app     # copy Rem.app to /Applications
+```
+
+The app has a sidebar (All, Today, Done, the four quadrants and the tags), an outline with
+sub-items, and an inspector. Drag a row onto another row to make it a sub-item, or use Tab and
+Shift-Tab. A menu bar item gives quick add and the open DO items. The app syncs with iCloud.
+
+The CLI is in the app at `Rem.app/Contents/Helpers/rem`. A change from the CLI shows in the open
+app at once. Settings has the label printer address and the command that installs the CLI.
+
+To try the app on a test store, start it with `REM_STORE` set. The app is sandboxed, so the file
+must be in the App Group container:
+
+```sh
+REM_STORE="$HOME/Library/Group Containers/RFDDK5QUG8.com.peterichardson.rem.shared/Library/Application Support/Rem/test.store" \
+    build/DerivedData/Build/Products/Release/Rem.app/Contents/MacOS/Rem
+```
 
 ## License
 

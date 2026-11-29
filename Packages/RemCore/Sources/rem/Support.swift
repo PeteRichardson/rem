@@ -116,10 +116,7 @@ enum Format {
         return parts.joined(separator: "  ")
     }
 
-    static func isOverdue(_ item: Item, now: Date = Date()) -> Bool {
-        guard !item.isCompleted, let due = item.dueDate else { return false }
-        return item.dueHasTime ? due < now : Calendar.current.startOfDay(for: now) > due
-    }
+    static func isOverdue(_ item: Item, now: Date = Date()) -> Bool { item.isOverdue(now: now) }
 
     static func paint(_ text: String, _ code: Int, _ color: Bool) -> String {
         color ? "\u{1B}[38;5;\(code)m\(text)\u{1B}[m" : text

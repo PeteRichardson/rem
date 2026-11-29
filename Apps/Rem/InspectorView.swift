@@ -1,0 +1,152 @@
+import RemCore
+import SwiftData
+import SwiftUI
+
+/// The details of the selected item. Each change is saved at once.
+struct InspectorView: View {
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        if let item = workspace.selectedItem {
+            ItemInspector(item: item).id(item.uuid)
+        } else {
+            ContentUnavailableView(workspace.selection.isEmpty ? "No Selection" : "\(workspace.selection.count) Items",
+                                   systemImage: "sidebar.right",
+                                   description: Text("Select one item to see its details."))
+        }
+    }
+}
+
+private struct ItemInspector: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Workspace.self) private var workspace
+    let item: Item
+
+    @State private var title = ""
+    @State private var notes = ""
+    @State private var tagText = ""
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Title", text: $title, axis: .vertical)
+                    .onSubmit(saveTitle)
+                TextField("Notes", text: $notes, axis: .vertical)
+                    .lineLimit(3...10)
+            }
+
+            Section("Due") {
+                Toggle("Due date", isOn: Binding(
+                    get: { item.dueDate != nil },
+                    set: { on in
+                        let date: Date? = on ? Calendar.current.startOfDay(for: Date()) : nil
+                        store.perform("Change Due Date") { try $0.edit(item, dueDate: .some(date), dueHasTime: false) }
+                    }))
+                if item.dueDate != nil {
+                    Toggle("At a time", isOn: Binding(
+                        get: { item.dueHasTime },
+                        set: { on in
+                            var date = item.dueDate ?? Date()
+                            if !on { date = Calendar.current.startOfDay(for: date) }
+                            store.perform("Change Due Date") { try $0.edit(item, dueDate: .some(date), dueHasTime: on) }
+                        }))
+                    DatePicker("Date", selection: Binding(
+                        get: { item.dueDate ?? Date() },
+                        set: { date in
+                            let value = item.dueHasTime ? date : Calendar.current.startOfDay(for: date)
+                            store.perform("Change Due Date") { try $0.edit(item, dueDate: .some(value)) }
+                        }),
+                               displayedComponents: item.dueHasTime ? [.date, .hourAndMinute] : [.date])
+                }
+            }
+
+            Section("Priority") {
+                Picker("Quadrant", selection: Binding(
+                    get: { item.quadrant },
+                    set: { q in store.perform("Change Priority") { try $0.setPriority([item], quadrant: q, rank: item.rank) } })) {
+                    ForEach(Quadrant.allCases, id: \.self) { Text($0.title.capitalized).tag($0) }
+                }
+                Picker("Rank", selection: Binding(
+                    get: { item.rank },
+                    set: { r in store.perform("Change Priority") { try $0.setPriority([item], quadrant: item.quadrant, rank: r) } })) {
+                    Text("High").tag(Rank.high)
+                    Text("Normal").tag(Rank.normal)
+                    Text("Low").tag(Rank.low)
+                }
+                LabeledContent("t priority", value: item.tPriority.name)
+            }
+
+            Section("Tags") {
+                TextField("Tags", text: $tagText, prompt: Text("home, work"))
+                    .onSubmit(saveTags)
+            }
+
+            Section("Place") {
+                LabeledContent("Parent", value: item.parent?.title ?? "None (top level)")
+                if item.parent != nil {
+                    Button("Move to Top Level") { workspace.moveToTopLevel(item) }
+                }
+            }
+
+            Section("Dates") {
+                LabeledContent("Created", value: item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent("Changed", value: item.modifiedAt.formatted(date: .abbreviated, time: .shortened))
+                if let done = item.completedAt {
+                    LabeledContent("Completed", value: done.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear(perform: load)
+        .onChange(of: item.title) { _, value in title = value }
+        .onChange(of: item.tagNames) { _, _ in tagText = item.tagNames.joined(separator: ", ") }
+        .onDisappear {
+            saveTitle()
+            saveNotes()
+            saveTags()
+        }
+        .onChange(of: notes) { _, _ in saveNotesSoon() }
+    }
+
+    @State private var notesTask: Task<Void, Never>?
+
+    private func load() {
+        title = item.title
+        notes = item.notes
+        tagText = item.tagNames.joined(separator: ", ")
+    }
+
+    private var isLive: Bool { item.modelContext != nil && !item.isDeleted }
+
+    private func saveTitle() {
+        let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isLive, !value.isEmpty, value != item.title else { return }
+        store.perform("Rename Item") { try $0.edit(item, title: value) }
+    }
+
+    private func saveNotesSoon() {
+        notesTask?.cancel()
+        notesTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            saveNotes()
+        }
+    }
+
+    private func saveNotes() {
+        guard isLive, notes != item.notes else { return }
+        store.perform("Change Notes") { try $0.edit(item, notes: notes) }
+    }
+
+    private func saveTags() {
+        guard isLive else { return }
+        let wanted = Set(tagText.split(separator: ",")
+            .map { Tag.normalize(String($0)) }
+            .filter { !$0.isEmpty })
+        let current = Set(item.tagNames)
+        guard wanted != current else { return }
+        store.perform("Change Tags") {
+            try $0.updateTags(item, add: Array(wanted.subtracting(current)), remove: Array(current.subtracting(wanted)))
+        }
+    }
+}

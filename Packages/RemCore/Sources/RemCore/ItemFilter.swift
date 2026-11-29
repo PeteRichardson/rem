@@ -1,0 +1,103 @@
+import Foundation
+
+/// A view of the items: the sidebar rows of the apps.
+///
+/// Each filter gives its top-level rows (`roots`) and the sub-items shown under a row
+/// (`children`). An item whose ancestor also matches shows under that ancestor, not again
+/// as a top-level row.
+public enum ItemFilter: Hashable, Sendable {
+    /// Visible top-level items, with their sub-items.
+    case all
+    /// Open items due today or before.
+    case today
+    /// Completed items, newest first, with no sub-items.
+    case done
+    /// Visible top-level items in one quadrant, in grid order.
+    case quadrant(Quadrant)
+    /// Visible items with this tag (a normalized name).
+    case tag(String)
+
+    public var title: String {
+        switch self {
+        case .all: "All"
+        case .today: "Today"
+        case .done: "Done"
+        case .quadrant(let quadrant): quadrant.title
+        case .tag(let name): "#\(name)"
+        }
+    }
+
+    public func roots(_ items: [Item], now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+        let visible = items.filter { $0.isVisible(on: now, calendar: calendar) }
+        switch self {
+        case .all:
+            return visible.filter { $0.parent == nil }.sortedManually()
+        case .today:
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+            let due = visible.filter { item in
+                !item.isCompleted && (item.dueDate.map { $0 < tomorrow } ?? false)
+            }
+            return Self.forest(due).sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+        case .done:
+            return items.filter(\.isCompleted)
+                .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+        case .quadrant(let quadrant):
+            return visible.filter { $0.parent == nil && $0.quadrant == quadrant }.sortedForQuadrant()
+        case .tag(let name):
+            return Self.forest(visible.filter { $0.tagNames.contains(name) }).sortedManually()
+        }
+    }
+
+    public func children(of item: Item, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+        if self == .done { return [] }
+        return item.sortedChildren.filter { $0.isVisible(on: now, calendar: calendar) }
+    }
+
+    /// Values for an item made while this filter is shown, so that the new item shows in it.
+    public func newItem(title: String, now: Date = Date(), calendar: Calendar = .current) -> NewItem {
+        switch self {
+        case .all, .done: NewItem(title: title)
+        case .today: NewItem(title: title, dueDate: calendar.startOfDay(for: now))
+        case .quadrant(let quadrant): NewItem(title: title, quadrant: quadrant)
+        case .tag(let name): NewItem(title: title, tags: [name])
+        }
+    }
+
+    /// `matches` without the items that have a matching ancestor.
+    static func forest(_ matches: [Item]) -> [Item] {
+        let set = Set(matches.map(\.persistentModelID))
+        return matches.filter { item in
+            var node = item.parent
+            while let current = node {
+                if set.contains(current.persistentModelID) { return false }
+                node = current.parent
+            }
+            return true
+        }
+    }
+}
+
+public extension Item {
+    /// An open item past its due date. An all-day item is overdue from the next day.
+    func isOverdue(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard !isCompleted, let dueDate else { return false }
+        return dueHasTime ? dueDate < now : calendar.startOfDay(for: now) > dueDate
+    }
+}
+
+public extension NewItem {
+    /// Quick-entry text, as `rem` reads it: "ui Call the bank #home". A first word that is a
+    /// `t` priority sets the priority (when more words follow), and each word that starts
+    /// with # is a tag.
+    init(quickEntry text: String) {
+        var words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        var priority: TPriority?
+        if words.count > 1, let first = TPriority(name: words[0]) {
+            priority = first
+            words.removeFirst()
+        }
+        let isTag = { (word: String) in word.hasPrefix("#") && word.count > 1 }
+        self.init(title: words.filter { !isTag($0) }.joined(separator: " "),
+                  quadrant: priority?.quadrant, rank: priority?.rank, tags: words.filter(isTag))
+    }
+}

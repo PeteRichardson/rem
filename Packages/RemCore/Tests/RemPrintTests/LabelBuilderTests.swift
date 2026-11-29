@@ -40,3 +40,13 @@ struct LabelBuilderTests {
         #expect(zpl.components(separatedBy: "^XZ").count == 2)
     }
 }
+
+struct PrintJobTests {
+    @Test func sectionsJobSkipsEmptySections() {
+        let job = PrintJob.sections([
+            .init(title: "DO", items: [LabelNode(title: "Call")]),
+            .init(title: "PLAN", items: []),
+        ])
+        #expect(job.lines() == [.header("DO"), .item("[ ] Call")])
+    }
+}

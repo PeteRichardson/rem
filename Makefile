@@ -5,7 +5,9 @@ PACKAGE  := Packages/RemCore
 IDENTITY ?= $(shell security find-identity -v -p codesigning | awk '/Apple Development/ { print $$2; exit }')
 BIN      := $(PACKAGE)/.build/release/rem
 
-.PHONY: all build sign test install clean
+APP      := build/DerivedData/Build/Products/Release/Rem.app
+
+.PHONY: all build sign test install clean project app install-app
 
 all: sign
 
@@ -24,5 +26,18 @@ test:
 install: sign
 	$(BIN) install
 
+project:
+	xcodegen generate
+
+# The Mac app, with the CLI at Rem.app/Contents/Helpers/rem.
+app: project
+	xcodebuild -project Rem.xcodeproj -scheme Rem -configuration Release \
+		-derivedDataPath build/DerivedData -allowProvisioningUpdates build
+
+install-app: app
+	rm -rf /Applications/Rem.app
+	cp -R $(APP) /Applications/
+
 clean:
 	swift package --package-path $(PACKAGE) clean
+	rm -rf build

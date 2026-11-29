@@ -32,6 +32,9 @@ public struct PrinterSettings: Sendable, Equatable {
         return PrinterSettings(host: host, port: port)
     }
 
+    /// The address when nothing is set (LabelKit's `PrinterDefaults`).
+    public static var fallback: PrinterSettings { PrinterSettings(host: PrinterDefaults.host, port: PrinterDefaults.port) }
+
     public func save(to defaults: UserDefaults) {
         defaults.set(host, forKey: Self.hostKey)
         defaults.set(Int(port), forKey: Self.portKey)

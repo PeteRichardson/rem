@@ -1,0 +1,226 @@
+import RemCore
+import SwiftData
+import SwiftUI
+
+struct ContentView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.undoManager) private var undoManager
+    @State private var workspace: Workspace
+
+    init(store: AppStore) {
+        _workspace = State(initialValue: Workspace(store: store))
+    }
+
+    var body: some View {
+        @Bindable var workspace = workspace
+        @Bindable var store = store
+        NavigationSplitView {
+            SidebarView()
+                .navigationSplitViewColumnWidth(min: 180, ideal: 210)
+        } detail: {
+            OutlineView()
+                .inspector(isPresented: $workspace.showInspector) {
+                    InspectorView()
+                        .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                }
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                Button("New Item", systemImage: "plus") { workspace.newItem(asChild: false) }
+                    .help("New item after the selected item (⌘N)")
+                Button("New Sub-item", systemImage: "text.badge.plus") { workspace.newItem(asChild: true) }
+                    .help("New sub-item of the selected item (⇧⌘N)")
+                    .disabled(workspace.selectedItem == nil)
+                Button("Print", systemImage: "printer") { workspace.printLabels() }
+                    .help("Print the selected items, or this view, on the label printer (⌘P)")
+                Button("Inspector", systemImage: "sidebar.right") { workspace.showInspector.toggle() }
+                    .help("Show or hide the inspector (⌥⌘I)")
+            }
+        }
+        .environment(workspace)
+        .focusedSceneValue(workspace)
+        .onAppear { store.undoManager = undoManager }
+        .onChange(of: undoManager) { _, manager in store.undoManager = manager }
+        .confirmationDialog(confirmTitle, isPresented: Binding(
+            get: { workspace.confirmComplete != nil },
+            set: { if !$0 { workspace.confirmComplete = nil } })) {
+            Button("Complete All") { workspace.completeConfirmed() }
+            Button("Cancel", role: .cancel) { workspace.confirmComplete = nil }
+        } message: {
+            Text("The sub-items are completed too.")
+        }
+        .alert(store.message?.title ?? "", isPresented: Binding(
+            get: { store.message != nil },
+            set: { if !$0 { store.message = nil } })) {
+            Button("OK") { store.message = nil }
+        } message: {
+            Text(store.message?.text ?? "")
+        }
+    }
+
+    private var confirmTitle: String {
+        guard let item = workspace.confirmComplete else { return "" }
+        let count = store.openDescendants(of: item).count
+        return "“\(item.title)” has \(count) open sub-item(s). Complete them all?"
+    }
+}
+
+// MARK: - Sidebar
+
+struct SidebarView: View {
+    @Environment(Workspace.self) private var workspace
+    @Query private var items: [Item]
+    @Query(sort: \Tag.name) private var tags: [Tag]
+
+    var body: some View {
+        @Bindable var workspace = workspace
+        List(selection: $workspace.filter) {
+            Section("Items") {
+                row(.all, "tray.full")
+                row(.today, "calendar")
+                row(.done, "checkmark.circle", badge: false)
+            }
+            Section("Quadrants") {
+                ForEach(Quadrant.allCases, id: \.self) { quadrant in
+                    row(.quadrant(quadrant), quadrant.symbol)
+                }
+            }
+            if !tags.isEmpty {
+                Section("Tags") {
+                    ForEach(tags.map(\.name).uniqued(), id: \.self) { name in
+                        row(.tag(name), "number")
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ filter: ItemFilter, _ symbol: String, badge: Bool = true) -> some View {
+        let open = badge ? filter.roots(items).filter { !$0.isCompleted }.count : 0
+        return Label(filter.title, systemImage: symbol)
+            .badge(open)
+            .tag(filter)
+    }
+}
+
+// MARK: - Outline
+
+struct OutlineView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Workspace.self) private var workspace
+    @Query private var items: [Item]
+
+    var body: some View {
+        @Bindable var workspace = workspace
+        let filter = workspace.currentFilter
+        let now = Date()
+        let roots = filter.roots(items, now: now)
+        let ids = store.shortIDs()
+        Group {
+            if roots.isEmpty {
+                ContentUnavailableView {
+                    Label("No Items", systemImage: "checklist")
+                } description: {
+                    Text(filter == .done ? "Completed items show here." : "Press ⌘N to add an item.")
+                }
+            } else {
+                List(selection: $workspace.selection) {
+                    OutlineLevel(items: roots, parent: nil, context: .init(filter: filter, now: now, ids: ids))
+                }
+                .onDeleteCommand { workspace.deleteSelection() }
+                .onKeyPress(.tab, phases: .down) { press in
+                    if press.modifiers.contains(.shift) { workspace.outdent() } else { workspace.indent() }
+                    return .handled
+                }
+            }
+        }
+        .navigationTitle(filter.title)
+        .navigationSubtitle(filter.subtitle)
+    }
+}
+
+/// Values that every row of one outline uses.
+struct OutlineContext {
+    var filter: ItemFilter
+    var now: Date
+    var ids: [UUID: String]
+}
+
+/// The rows of one level of the outline. A drop between rows moves items to that place.
+struct OutlineLevel: View {
+    @Environment(Workspace.self) private var workspace
+    let items: [Item]
+    let parent: Item?
+    let context: OutlineContext
+
+    var body: some View {
+        ForEach(items, id: \.uuid) { item in
+            OutlineNode(item: item, context: context)
+        }
+        .dropDestination(for: String.self) { ids, offset in
+            workspace.drop(ids, at: offset, in: items, parent: parent)
+        }
+    }
+}
+
+/// One item, and its sub-items in a disclosure group.
+struct OutlineNode: View {
+    @Environment(Workspace.self) private var workspace
+    let item: Item
+    let context: OutlineContext
+
+    var body: some View {
+        let children = context.filter.children(of: item, now: context.now)
+        if children.isEmpty {
+            row
+        } else {
+            DisclosureGroup(isExpanded: Binding(
+                get: { !workspace.collapsed.contains(item.uuid) },
+                set: { open in
+                    if open { workspace.collapsed.remove(item.uuid) } else { workspace.collapsed.insert(item.uuid) }
+                })) {
+                OutlineLevel(items: children, parent: item, context: context)
+            } label: {
+                row
+            }
+        }
+    }
+
+    private var row: some View {
+        ItemRow(item: item, shortID: context.ids[item.uuid] ?? item.hexID, now: context.now)
+            .tag(item.uuid)
+            .draggable(item.uuid.uuidString)
+            .dropDestination(for: String.self) { ids, _ in workspace.drop(ids, onto: item) }
+    }
+}
+
+// MARK: - Helpers
+
+extension ItemFilter {
+    var subtitle: String {
+        switch self {
+        case .quadrant(let quadrant): quadrant.action
+        case .today: "Due today or before"
+        default: ""
+        }
+    }
+}
+
+extension Quadrant {
+    var symbol: String {
+        switch self {
+        case .doFirst: "exclamationmark.circle"
+        case .plan: "calendar.badge.clock"
+        case .delegate: "person.2"
+        case .eliminate: "trash"
+        }
+    }
+}
+
+extension Array where Element: Hashable {
+    /// The elements in order, with each value once.
+    func uniqued() -> [Element] {
+        var seen = Set<Element>()
+        return filter { seen.insert($0).inserted }
+    }
+}

@@ -1,0 +1,44 @@
+# XcodeGen spec. Run `make project` (or `xcodegen generate`) to make Rem.xcodeproj.
+name: Rem
+options:
+  bundleIdPrefix: com.peterichardson
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: RFDDK5QUG8
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  RemCore:
+    path: Packages/RemCore
+targets:
+  Rem:
+    type: application
+    platform: macOS
+    sources: [Apps/Rem]
+    dependencies:
+      - package: RemCore
+        product: RemCore
+      - package: RemCore
+        product: RemPrint
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.peterichardson.rem
+        PRODUCT_NAME: Rem
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Apps/Rem/Rem.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Rem
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # The embed script runs `swift build` in the package folder.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    postBuildScripts:
+      - name: Embed rem CLI
+        script: '"$SRCROOT/Scripts/embed-cli.sh"'
+        basedOnDependencyAnalysis: false
+    scheme: {}
