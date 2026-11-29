@@ -31,12 +31,19 @@ struct ItemRow: View {
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
 
-            TextField("Title", text: $draft)
-                .textFieldStyle(.plain)
-                .strikethrough(item.isCompleted)
-                .foregroundStyle(item.isCompleted ? .secondary : .primary)
-                .focused($focused)
-                .onSubmit { commit(andContinue: true) }
+            // A TextField ignores .strikethrough, so a completed title is plain text.
+            // Rename a completed item in the inspector.
+            if item.isCompleted {
+                Text(item.title)
+                    .strikethrough()
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TextField("Title", text: $draft)
+                    .textFieldStyle(.plain)
+                    .focused($focused)
+                    .onSubmit { commit(andContinue: true) }
+            }
 
             if let count = childCount {
                 Text(count).font(.caption).foregroundStyle(.secondary)
