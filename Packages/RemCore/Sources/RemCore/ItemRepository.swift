@@ -1,0 +1,381 @@
+import Foundation
+import SwiftData
+
+public enum RemError: Error, Equatable, LocalizedError {
+    case emptyTitle
+    case notFound(String)
+    case ambiguous(String, matches: [String])
+    case cycle
+    case openChildren(Int)
+    case invalidArgument(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .emptyTitle: "An item must have a title."
+        case .notFound(let id): "No item has the ID '\(id)'."
+        case .ambiguous(let id, let matches):
+            "The ID '\(id)' is not unique. It matches: \(matches.joined(separator: ", "))."
+        case .cycle: "An item cannot go under itself or under one of its own sub-items."
+        case .openChildren(let count):
+            "This item has \(count) open sub-item(s). Use --with-children to complete them too."
+        case .invalidArgument(let message): message
+        }
+    }
+}
+
+/// The values for a new item.
+public struct NewItem: Sendable {
+    public var title: String
+    public var notes: String = ""
+    /// `nil` = the parent's quadrant for a sub-item, else ELIMINATE (as `t` does for no priority).
+    public var quadrant: Quadrant?
+    public var rank: Rank?
+    public var tags: [String] = []
+    public var dueDate: Date?
+    public var dueHasTime: Bool = false
+
+    public init(title: String, notes: String = "", quadrant: Quadrant? = nil, rank: Rank? = nil,
+                tags: [String] = [], dueDate: Date? = nil, dueHasTime: Bool = false) {
+        self.title = title
+        self.notes = notes
+        self.quadrant = quadrant
+        self.rank = rank
+        self.tags = tags
+        self.dueDate = dueDate
+        self.dueHasTime = dueHasTime
+    }
+}
+
+/// Where a moved item goes.
+public enum MovePosition {
+    /// Last child of `parent`; `nil` = last top-level item.
+    case under(Item?)
+    /// Just before `sibling`, with the same parent as `sibling`.
+    case before(Item)
+    /// Just after `sibling`, with the same parent as `sibling`.
+    case after(Item)
+}
+
+/// Every read and change of rem data goes through this type: the apps, the CLI and the
+/// App Intents. Each change is saved at once.
+public final class ItemRepository {
+    public let context: ModelContext
+    /// The clock. Tests set a fixed date.
+    public var now: () -> Date
+    public var calendar: Calendar
+
+    public init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .current) {
+        self.context = context
+        self.now = now
+        self.calendar = calendar
+    }
+
+    public convenience init(container: ModelContainer) {
+        self.init(context: ModelContext(container))
+    }
+
+    // MARK: - Reading
+
+    public func allItems() throws -> [Item] {
+        try context.fetch(FetchDescriptor<Item>())
+    }
+
+    public func allTags() throws -> [Tag] {
+        try context.fetch(FetchDescriptor<Tag>(sortBy: [SortDescriptor(\.name)]))
+    }
+
+    /// Items to show today: open items and items completed today.
+    public func visibleItems() throws -> [Item] {
+        let today = now()
+        return try allItems().filter { $0.isVisible(on: today, calendar: calendar) }
+    }
+
+    /// Visible top-level items, in manual order.
+    public func roots() throws -> [Item] {
+        try visibleItems().filter { $0.parent == nil }.sortedManually()
+    }
+
+    /// Visible children of `item`, in manual order.
+    public func visibleChildren(of item: Item) -> [Item] {
+        let today = now()
+        return item.sortedChildren.filter { $0.isVisible(on: today, calendar: calendar) }
+    }
+
+    /// The items that `isMatch` selects, as roots of a forest: an item whose ancestor also
+    /// matches is shown under that ancestor, not again as a root.
+    public func forest(where isMatch: (Item) -> Bool) throws -> [Item] {
+        let matches = try visibleItems().filter(isMatch)
+        let set = Set(matches.map(\.persistentModelID))
+        return matches.filter { item in
+            var node = item.parent
+            while let current = node {
+                if set.contains(current.persistentModelID) { return false }
+                node = current.parent
+            }
+            return true
+        }.sortedManually()
+    }
+
+    /// Visible top-level items for each quadrant, in grid order.
+    public func grid() throws -> [Quadrant: [Item]] {
+        let roots = try roots()
+        var result: [Quadrant: [Item]] = [:]
+        for quadrant in Quadrant.allCases {
+            result[quadrant] = roots.filter { $0.quadrant == quadrant }.sortedForQuadrant()
+        }
+        return result
+    }
+
+    /// One group per tag (by name) with the visible items that have the tag, then
+    /// "untagged" (`name == nil`): visible top-level items with no tags.
+    public func tagGroups() throws -> [(name: String?, items: [Item])] {
+        let visible = try visibleItems()
+        var groups: [(name: String?, items: [Item])] = []
+        for tag in try allTags() {
+            let items = visible.filter { item in (item.tags ?? []).contains { $0 === tag } }
+            if !items.isEmpty { groups.append((tag.name, items.sortedManually())) }
+        }
+        let untagged = visible.filter { $0.parent == nil && ($0.tags ?? []).isEmpty }.sortedManually()
+        if !untagged.isEmpty { groups.append((nil, untagged)) }
+        return groups
+    }
+
+    /// Tags with the number of visible open items that have each one.
+    public func tagCounts() throws -> [(name: String, openCount: Int)] {
+        try allTags().map { tag in
+            (tag.name, (tag.items ?? []).filter { !$0.isCompleted }.count)
+        }
+    }
+
+    // MARK: - Short IDs
+
+    /// The shortest unique prefix of each item's hex ID, never shorter than `minimum`.
+    public func shortIDs(minimum: Int = 3) throws -> [UUID: String] {
+        let items = try allItems()
+        let hexes = items.map(\.hexID).sorted()
+        var lengths: [String: Int] = [:]
+        for (index, hex) in hexes.enumerated() {
+            var needed = minimum
+            if index > 0 { needed = max(needed, commonPrefixLength(hex, hexes[index - 1]) + 1) }
+            if index + 1 < hexes.count { needed = max(needed, commonPrefixLength(hex, hexes[index + 1]) + 1) }
+            lengths[hex] = min(needed, hex.count)
+        }
+        var result: [UUID: String] = [:]
+        for item in items {
+            result[item.uuid] = String(item.hexID.prefix(lengths[item.hexID] ?? minimum))
+        }
+        return result
+    }
+
+    /// Finds the one item whose ID starts with `prefix` (dashes and case are ignored).
+    public func resolve(_ prefix: String) throws -> Item {
+        let key = prefix.lowercased().replacingOccurrences(of: "-", with: "")
+        guard !key.isEmpty, key.allSatisfy(\.isHexDigit) else { throw RemError.notFound(prefix) }
+        let matches = try allItems().filter { $0.hexID.hasPrefix(key) }
+        switch matches.count {
+        case 0: throw RemError.notFound(prefix)
+        case 1: return matches[0]
+        default:
+            let ids = try shortIDs()
+            throw RemError.ambiguous(prefix, matches: matches.map { ids[$0.uuid] ?? $0.hexID }.sorted())
+        }
+    }
+
+    // MARK: - Changes
+
+    @discardableResult
+    public func add(_ new: NewItem, parent: Item? = nil) throws -> Item {
+        let title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw RemError.emptyTitle }
+        let item = Item(title: title, createdAt: now())
+        item.notes = new.notes
+        item.quadrant = new.quadrant ?? parent?.quadrant ?? .eliminate
+        item.rank = new.rank ?? parent?.rank ?? .normal
+        item.dueDate = new.dueDate
+        item.dueHasTime = new.dueDate != nil && new.dueHasTime
+        context.insert(item)
+        item.parent = parent
+        item.sortIndex = (try siblings(of: parent).filter { $0 !== item }.map(\.sortIndex).max() ?? 0) + 1
+        try applyTags(item, add: new.tags, remove: [])
+        try context.save()
+        return item
+    }
+
+    public func move(_ item: Item, to position: MovePosition) throws {
+        let newParent: Item?
+        switch position {
+        case .under(let parent): newParent = parent
+        case .before(let sibling), .after(let sibling):
+            guard sibling !== item else { return }
+            newParent = sibling.parent
+        }
+        if let newParent, newParent === item || newParent.hasAncestor(item) { throw RemError.cycle }
+
+        var others = try siblings(of: newParent).filter { $0 !== item }.sortedManually()
+        if needsRenumber(others) {
+            for (index, sibling) in others.enumerated() { sibling.sortIndex = Double(index + 1) }
+            others = others.sortedManually()
+        }
+
+        let index: Double
+        switch position {
+        case .under:
+            index = (others.last?.sortIndex ?? 0) + 1
+        case .before(let sibling):
+            let at = others.firstIndex { $0 === sibling } ?? 0
+            let previous = at > 0 ? others[at - 1].sortIndex : sibling.sortIndex - 1
+            index = (previous + sibling.sortIndex) / 2
+        case .after(let sibling):
+            let at = others.firstIndex { $0 === sibling } ?? (others.count - 1)
+            let next = at + 1 < others.count ? others[at + 1].sortIndex : sibling.sortIndex + 1
+            index = (sibling.sortIndex + next) / 2
+        }
+        item.parent = newParent
+        item.sortIndex = index
+        item.touch(now())
+        try context.save()
+    }
+
+    public func setPriority(_ items: [Item], quadrant: Quadrant, rank: Rank) throws {
+        for item in items {
+            item.quadrant = quadrant
+            item.rank = rank
+            item.touch(now())
+        }
+        try context.save()
+    }
+
+    public func setPriority(_ items: [Item], to priority: TPriority) throws {
+        try setPriority(items, quadrant: priority.quadrant, rank: priority.rank)
+    }
+
+    public func updateTags(_ item: Item, add: [String] = [], remove: [String] = []) throws {
+        try applyTags(item, add: add, remove: remove)
+        item.touch(now())
+        try context.save()
+    }
+
+    /// Completes `item`. With open sub-items, it throws unless `withChildren` is set.
+    public func complete(_ item: Item, withChildren: Bool = false) throws {
+        let open = descendants(of: item).filter { !$0.isCompleted }
+        if !open.isEmpty && !withChildren { throw RemError.openChildren(open.count) }
+        let date = now()
+        for node in [item] + open where !node.isCompleted {
+            node.isCompleted = true
+            node.completedAt = date
+            node.touch(date)
+        }
+        try context.save()
+    }
+
+    public func uncomplete(_ item: Item) throws {
+        item.isCompleted = false
+        item.completedAt = nil
+        item.touch(now())
+        try context.save()
+    }
+
+    /// Deletes `item` and all its sub-items.
+    public func delete(_ item: Item) throws {
+        context.delete(item)
+        try context.save()
+    }
+
+    /// Changes title, notes and due date. `nil` arguments stay as they are.
+    public func edit(_ item: Item, title: String? = nil, notes: String? = nil,
+                     dueDate: Date?? = nil, dueHasTime: Bool? = nil) throws {
+        if let title {
+            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { throw RemError.emptyTitle }
+            item.title = trimmed
+        }
+        if let notes { item.notes = notes }
+        if let dueDate { item.dueDate = dueDate }
+        if let dueHasTime { item.dueHasTime = dueHasTime }
+        if item.dueDate == nil { item.dueHasTime = false }
+        item.touch(now())
+        try context.save()
+    }
+
+    /// The tag with this name; makes it when necessary.
+    public func tag(named name: String) throws -> Tag {
+        let normalized = Tag.normalize(name)
+        guard !normalized.isEmpty else { throw RemError.invalidArgument("A tag must have a name.") }
+        var descriptor = FetchDescriptor<Tag>(predicate: #Predicate { $0.name == normalized },
+                                              sortBy: [SortDescriptor(\.createdAt)])
+        descriptor.fetchLimit = 1
+        if let existing = try context.fetch(descriptor).first { return existing }
+        let tag = Tag(name: normalized, createdAt: now())
+        context.insert(tag)
+        return tag
+    }
+
+    // MARK: - CloudKit duplicates
+
+    /// Merges rows that CloudKit made twice: tags with the same name (the oldest stays) and
+    /// items with the same `uuid` (the newest `modifiedAt` stays). Returns the number removed.
+    @discardableResult
+    public func mergeDuplicates() throws -> Int {
+        var removed = 0
+
+        let tagsByName = Dictionary(grouping: try allTags(), by: \.name)
+        for (_, tags) in tagsByName where tags.count > 1 {
+            let ordered = tags.sorted { $0.createdAt < $1.createdAt }
+            let keeper = ordered[0]
+            for duplicate in ordered.dropFirst() {
+                for item in duplicate.items ?? [] where !(item.tags ?? []).contains(where: { $0 === keeper }) {
+                    item.tags = (item.tags ?? []) + [keeper]
+                }
+                context.delete(duplicate)
+                removed += 1
+            }
+        }
+
+        let itemsByID = Dictionary(grouping: try allItems(), by: \.uuid)
+        for (_, items) in itemsByID where items.count > 1 {
+            let ordered = items.sorted { $0.modifiedAt > $1.modifiedAt }
+            let keeper = ordered[0]
+            for duplicate in ordered.dropFirst() {
+                for child in duplicate.children ?? [] { child.parent = keeper }
+                for tag in duplicate.tags ?? [] where !(keeper.tags ?? []).contains(where: { $0 === tag }) {
+                    keeper.tags = (keeper.tags ?? []) + [tag]
+                }
+                duplicate.children = []
+                context.delete(duplicate)
+                removed += 1
+            }
+        }
+
+        if removed > 0 { try context.save() }
+        return removed
+    }
+
+    // MARK: - Helpers
+
+    public func descendants(of item: Item) -> [Item] {
+        item.sortedChildren.flatMap { [$0] + descendants(of: $0) }
+    }
+
+    private func siblings(of parent: Item?) throws -> [Item] {
+        if let parent { return parent.children ?? [] }
+        return try allItems().filter { $0.parent == nil }
+    }
+
+    private func applyTags(_ item: Item, add: [String], remove: [String]) throws {
+        let removeNames = Set(remove.map(Tag.normalize))
+        var tags = (item.tags ?? []).filter { !removeNames.contains($0.name) }
+        for name in add where !Tag.normalize(name).isEmpty {
+            let tag = try tag(named: name)
+            if !tags.contains(where: { $0 === tag }) { tags.append(tag) }
+        }
+        item.tags = tags
+    }
+
+    private func needsRenumber(_ sorted: [Item]) -> Bool {
+        zip(sorted, sorted.dropFirst()).contains { $1.sortIndex - $0.sortIndex < 1e-6 }
+    }
+
+    private func commonPrefixLength(_ a: String, _ b: String) -> Int {
+        zip(a, b).prefix { $0 == $1 }.count
+    }
+}
