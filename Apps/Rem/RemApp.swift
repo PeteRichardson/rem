@@ -9,6 +9,7 @@ struct RemApp: App {
 
     init() {
         LoginItem.registerOnFirstLaunch()
+        Notifier.shared.start()
     }
 
     var body: some Scene {

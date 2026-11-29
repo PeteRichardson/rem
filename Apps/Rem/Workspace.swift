@@ -202,8 +202,8 @@ final class Workspace {
         Task {
             do {
                 let count = try await LabelPrinter.send(job, to: printer)
-                store.message = AppMessage(title: "Printed",
-                                           text: "Sent \(count) line(s) to \(printer.host):\(printer.port).")
+                Notifier.shared.post(title: "Printed",
+                                     body: "Sent \(count) line(s) to \(printer.host):\(printer.port).")
             } catch {
                 store.message = AppMessage(title: "Cannot Print", text: error.localizedDescription)
             }
