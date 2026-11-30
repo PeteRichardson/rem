@@ -1,8 +1,8 @@
 import Foundation
 
-/// Which build a copy of Rem.app or its widget is. `Scripts/stamp-build.sh` writes
-/// `RemBuildStamp` into the built Info.plist. A copy with no stamp (for example the CLI, or a
-/// build from before the script) shows "unstamped".
+/// Which build a copy of Rem.app or its widget is. `make app` sets the REM_BUILD_STAMP build
+/// setting, and Xcode writes it into the Info.plist as `RemBuildStamp`. A copy with no stamp
+/// (for example the CLI, or an older build) shows "unstamped".
 public struct BuildStamp: Sendable, Equatable, CustomStringConvertible {
     public static let key = "RemBuildStamp"
 
