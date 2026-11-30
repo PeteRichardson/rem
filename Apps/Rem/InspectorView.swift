@@ -23,6 +23,10 @@ private struct ItemInspector: View {
     let item: Item
 
     @State private var title = ""
+    /// The title that `title` showed when it was last set from the item. `saveTitle()` saves
+    /// only a change that the user made, so an old copy does not replace a newer title (for
+    /// example, a title typed in the outline row just before the selection moves).
+    @State private var shownTitle = ""
     @State private var notes = ""
     @State private var tagText = ""
     /// The tags that `tagText` showed when it was last set from the item. `saveTags()` applies
@@ -102,7 +106,7 @@ private struct ItemInspector: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: load)
-        .onChange(of: item.title) { _, value in title = value }
+        .onChange(of: item.title) { _, _ in showTitle() }
         .onChange(of: item.tagNames) { _, _ in showTags() }
         .onDisappear {
             saveTitle()
@@ -115,9 +119,14 @@ private struct ItemInspector: View {
     @State private var notesTask: Task<Void, Never>?
 
     private func load() {
-        title = item.title
+        showTitle()
         notes = item.notes
         showTags()
+    }
+
+    private func showTitle() {
+        title = item.title
+        shownTitle = item.title
     }
 
     private func showTags() {
@@ -130,12 +139,12 @@ private struct ItemInspector: View {
     /// "Buy cereal #Groceries" sets the title "Buy cereal" and adds the tag `groceries`.
     /// Text with only tag words keeps the old title.
     private func saveTitle() {
-        guard isLive else { return }
+        guard isLive, title != shownTitle else { return }
         let (value, tags) = TitleParser.split(title)
         if !value.isEmpty, item.isChanged(byTitle: value, tags: tags) {
             store.perform("Rename Item") { try $0.edit(item, title: value, addingTags: tags) }
         }
-        title = item.title
+        showTitle()
     }
 
     private func saveNotesSoon() {
