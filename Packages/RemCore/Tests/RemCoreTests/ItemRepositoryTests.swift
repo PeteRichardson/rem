@@ -36,7 +36,7 @@ struct ItemRepositoryTests {
         #expect(throws: RemError.emptyTitle) { try f.repo.add(NewItem(title: "   ")) }
     }
 
-    @Test func newItemDefaultsAndChildInheritsPriority() throws {
+    @Test func newItemDefaultsAndChildInheritsQuadrantNotRank() throws {
         let f = try Fixture()
         let top = try f.add("Top")
         #expect(top.quadrant == .eliminate)
@@ -45,9 +45,12 @@ struct ItemRepositoryTests {
         let parent = try f.add("Parent", .uih)
         let child = try f.add("Child", under: parent)
         #expect(child.quadrant == .doFirst)
-        #expect(child.rank == .high)
+        #expect(child.rank == .normal)
         #expect(child.parent === parent)
         #expect(parent.sortedChildren.map(\.title) == ["Child"])
+
+        let lowChild = try f.add("Low child", under: parent, .uil)
+        #expect(lowChild.rank == .low)
     }
 
     @Test func rootsAreInManualOrder() throws {
