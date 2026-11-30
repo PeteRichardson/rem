@@ -39,7 +39,7 @@ struct ItemRepositoryTests {
     @Test func newItemDefaultsAndChildInheritsQuadrantNotRank() throws {
         let f = try Fixture()
         let top = try f.add("Top")
-        #expect(top.quadrant == .eliminate)
+        #expect(top.quadrant == .delegate)
         #expect(top.rank == .normal)
 
         let parent = try f.add("Parent", .uih)

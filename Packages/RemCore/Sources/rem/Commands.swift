@@ -141,7 +141,7 @@ struct Add: ParsableCommand {
         discussion: "Short form: rem <priority> <title>, for example: rem ui Call the bank")
 
     @Argument(help: "The title.") var title: [String]
-    @Option(help: "Priority: a t name or digit (default: the parent's quadrant, else ELIMINATE, with normal rank).") var prio: String?
+    @Option(help: "Priority: a t name or digit (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var prio: String?
     @Option(help: "ID of the parent item.") var parent: String?
     @Option(help: "A tag. Use it again for more tags.") var tag: [String] = []
     @Option(help: "Due date: today, tomorrow, +3d, fri, 2026-12-01, with an optional HH:mm.") var due: String?
