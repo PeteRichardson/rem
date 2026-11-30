@@ -24,6 +24,15 @@ targets:
         product: RemCore
       - package: RemCore
         product: RemPrint
+      # The desktop widget, embedded in Rem.app/Contents/PlugIns.
+      - target: RemWidget
+    # Merged with the generated Info.plist: the `rem://` links that the widget opens.
+    info:
+      path: Apps/Rem/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.peterichardson.rem
+            CFBundleURLSchemes: [rem]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.peterichardson.rem
@@ -41,6 +50,29 @@ targets:
       - name: Embed rem CLI
         script: '"$SRCROOT/Scripts/embed-cli.sh"'
         basedOnDependencyAnalysis: false
+  RemWidget:
+    type: app-extension
+    platform: macOS
+    sources: [Apps/RemWidget]
+    dependencies:
+      - package: RemCore
+        product: RemCore
+      - package: RemCore
+        product: RemPrint
+    info:
+      path: Apps/RemWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Rem
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.peterichardson.rem.widget
+        PRODUCT_NAME: RemWidget
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Apps/RemWidget/RemWidget.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: YES
   RemTests:
     type: bundle.unit-test
     platform: macOS

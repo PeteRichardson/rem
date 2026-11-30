@@ -6,3 +6,5 @@ DerivedData/
 xcuserdata/
 *.profraw
 build/
+# Written by XcodeGen from the `info` properties in project.yml.
+Apps/*/Info.plist

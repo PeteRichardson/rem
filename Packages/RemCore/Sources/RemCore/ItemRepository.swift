@@ -181,6 +181,14 @@ public final class ItemRepository {
         }
     }
 
+    /// The item with this `uuid` (for example from a widget row or a `rem://` link).
+    public func item(withID id: UUID) throws -> Item {
+        var descriptor = FetchDescriptor<Item>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        guard let item = try context.fetch(descriptor).first else { throw RemError.notFound(id.hexString) }
+        return item
+    }
+
     // MARK: - Changes
 
     @discardableResult

@@ -53,6 +53,14 @@ public enum PrintJob: Sendable, Equatable {
         items.filter { !$0.isCompleted }.map(LabelNode.init)
     }
 
+    /// The outline of the label, with no text format (for the desktop widget).
+    public var rows: [OutlineRow] {
+        switch self {
+        case .items(let nodes): LabelBuilder.rows(forItems: nodes)
+        case .sections(let sections): LabelBuilder.rows(forSections: sections.map { ($0.title, $0.items) })
+        }
+    }
+
     public func lines(_ builder: LabelBuilder = LabelBuilder()) -> [ListLine] {
         switch self {
         case .items(let nodes): builder.lines(forItems: nodes)

@@ -87,6 +87,17 @@ final class Workspace {
         focusedTitle = item.uuid
     }
 
+    // MARK: - Links
+
+    /// A `rem://` link, for example from the desktop widget. An item link shows the item:
+    /// the view changes to All, its ancestors open, and it is the only selected item.
+    func open(_ link: RemLink) {
+        guard case .item(let id) = link, let item = try? repo.item(withID: id) else { return }
+        filter = .all
+        collapsed.subtract(item.ancestors.map(\.uuid))
+        selection = [item.uuid]
+    }
+
     // MARK: - Completion
 
     func toggleComplete(_ item: Item) {
