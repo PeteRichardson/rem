@@ -181,13 +181,9 @@ public extension Array where Element == Item {
     }
 
     /// Grid order inside one quadrant: open first, then rank, then manual order.
+    /// In one quadrant, this is the priority order.
     func sortedForQuadrant() -> [Item] {
-        sortedManually().enumerated().sorted { lhs, rhs in
-            let l = lhs.element, r = rhs.element
-            if l.isCompleted != r.isCompleted { return !l.isCompleted }
-            if l.rank != r.rank { return l.rank < r.rank }
-            return lhs.offset < rhs.offset
-        }.map(\.element)
+        ItemSort.priority.sorted(self)
     }
 }
 

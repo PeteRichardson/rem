@@ -38,7 +38,7 @@ struct RemApp: App {
     }
 }
 
-/// The Item menu, and New Item / Print in the File menu.
+/// The Item menu, New Item / Print in the File menu, and Sort By in the View menu.
 struct RemCommands: Commands {
     @FocusedValue(Workspace.self) private var workspace
 
@@ -59,6 +59,18 @@ struct RemCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .control])
                 .disabled(workspace?.selection.isEmpty ?? true)
         }
+        CommandGroup(after: .toolbar) {
+            Menu("Sort By") {
+                if let workspace {
+                    SortPicker(workspace: workspace)
+                    Divider()
+                    Button("Next Sort Order") { workspace.cycleSort() }
+                        .keyboardShortcut("s", modifiers: [.command, .control])
+                }
+            }
+            .disabled(workspace == nil)
+            Divider()
+        }
         CommandMenu("Item") {
             let one = workspace?.selectedItem == nil
             let none = workspace?.selection.isEmpty ?? true
@@ -74,10 +86,10 @@ struct RemCommands: Commands {
                 .disabled(one)
             Button("Move Up") { workspace?.moveUp() }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-                .disabled(one)
+                .disabled(!(workspace?.canMoveUp ?? false))
             Button("Move Down") { workspace?.moveDown() }
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-                .disabled(one)
+                .disabled(!(workspace?.canMoveDown ?? false))
             Divider()
             PriorityCommands(workspace: workspace, ids: workspace?.selection ?? [])
             Divider()

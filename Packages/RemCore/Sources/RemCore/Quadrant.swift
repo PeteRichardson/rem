@@ -3,11 +3,16 @@
 ///     DO (urgent, important)        | PLAN (important, not urgent)
 ///     ------------------------------+-------------------------------
 ///     DELEGATE (urgent, unimportant)| ELIMINATE (neither)
-public enum Quadrant: String, CaseIterable, Codable, Sendable {
+public enum Quadrant: String, CaseIterable, Codable, Sendable, Comparable {
     case doFirst = "do"
     case plan
     case delegate
     case eliminate
+
+    /// Grid order: DO, PLAN, DELEGATE, ELIMINATE.
+    public static func < (lhs: Quadrant, rhs: Quadrant) -> Bool {
+        allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+    }
 
     public init(urgent: Bool, important: Bool) {
         switch (urgent, important) {

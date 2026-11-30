@@ -31,10 +31,23 @@ final class Workspace {
     @ObservationIgnored weak var window: NSWindow?
     /// An item to complete that has open sub-items: the window asks first.
     var confirmComplete: Item?
+    /// The order of the outline (View ▸ Sort By). Each change is kept for the next launch.
+    var sort: ItemSort {
+        didSet { sort.save(to: defaults) }
+    }
+    @ObservationIgnored private let defaults: UserDefaults
 
-    init(store: AppStore) {
+    init(store: AppStore,
+         defaults: UserDefaults = UserDefaults(suiteName: StoreLocation.defaultAppGroup) ?? .standard) {
         self.store = store
+        self.defaults = defaults
         showInspector = store.inspectorShownInNewWindow
+        sort = ItemSort.resolve(defaults: defaults)
+    }
+
+    /// Changes to the next order (⌃⌘S).
+    func cycleSort() {
+        sort = sort.next
     }
 
     var currentFilter: ItemFilter { filter ?? .all }
@@ -148,10 +161,14 @@ final class Workspace {
 
     // MARK: - Structure
 
-    /// Sub-items shown at the level of `item`, in manual order.
+    /// The rows on the screen at the level of `item`, in the order on the screen: the
+    /// view's top-level rows when `item` is one of them, else the sub-items of its parent.
     private func siblings(of item: Item) -> [Item] {
-        if let parent = item.parent { return repo.visibleChildren(of: parent) }
-        return (try? repo.roots()) ?? []
+        let roots = currentFilter.roots((try? repo.allItems()) ?? [], sort: sort, now: repo.now(),
+                                        calendar: repo.calendar)
+        if roots.contains(where: { $0 === item }) { return roots }
+        guard let parent = item.parent else { return [] }
+        return currentFilter.children(of: parent, sort: sort, now: repo.now(), calendar: repo.calendar)
     }
 
     /// Makes the item the last sub-item of the item above it.
@@ -170,18 +187,31 @@ final class Workspace {
         store.perform("Outdent") { try $0.move(item, to: .after(parent)) }
     }
 
-    func moveUp() {
-        guard let item = selectedItem else { return }
+    /// The selected item, and the row on the screen that Move Up or Move Down passes. Nil when
+    /// that row does not tie in the order: then a change of manual order does not show.
+    private func moveTarget(up: Bool) -> (item: Item, neighbor: Item)? {
+        guard let item = selectedItem else { return nil }
         let level = siblings(of: item)
-        guard let index = level.firstIndex(where: { $0 === item }), index > 0 else { return }
-        store.perform("Move Up") { try $0.move(item, to: .before(level[index - 1])) }
+        guard let index = level.firstIndex(where: { $0 === item }) else { return nil }
+        let target = up ? index - 1 : index + 1
+        // A move changes the manual order among the sub-items of one parent. Only a row that
+        // ties in the order shows the change; Done has its own order.
+        guard currentFilter.usesSort, level.indices.contains(target), level[target].parent === item.parent,
+              sort.ties(item, level[target]) else { return nil }
+        return (item, level[target])
+    }
+
+    var canMoveUp: Bool { moveTarget(up: true) != nil }
+    var canMoveDown: Bool { moveTarget(up: false) != nil }
+
+    func moveUp() {
+        guard let (item, neighbor) = moveTarget(up: true) else { return }
+        store.perform("Move Up") { try $0.move(item, to: .before(neighbor)) }
     }
 
     func moveDown() {
-        guard let item = selectedItem else { return }
-        let level = siblings(of: item)
-        guard let index = level.firstIndex(where: { $0 === item }), index + 1 < level.count else { return }
-        store.perform("Move Down") { try $0.move(item, to: .after(level[index + 1])) }
+        guard let (item, neighbor) = moveTarget(up: false) else { return }
+        store.perform("Move Down") { try $0.move(item, to: .after(neighbor)) }
     }
 
     // MARK: - Priority

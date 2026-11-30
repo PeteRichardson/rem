@@ -55,6 +55,42 @@ struct ItemFilterTests {
         #expect(ItemFilter.tag("home").roots(items, now: f.clock, calendar: calendar).map(\.title) == ["Home"])
     }
 
+    @Test func aSortOrdersEachLevelOfEachView() throws {
+        let f = try Fixture()
+        let calendar = f.repo.calendar
+        let parent = try f.add("Parent", .nuni, tags: ["home"])
+        let oldChild = try f.add("Old child", under: parent, .nuni)
+        let newChild = try f.add("New child", under: parent, .uih)
+        try f.add("Urgent", .uih, tags: ["home"])
+        let items = try f.repo.allItems()
+        for filter in [ItemFilter.all, .tag("home")] {
+            #expect(filter.roots(items, sort: .priority, now: f.clock, calendar: calendar).map(\.title)
+                    == ["Urgent", "Parent"])
+            #expect(filter.roots(items, sort: .oldestFirst, now: f.clock, calendar: calendar).map(\.title)
+                    == ["Parent", "Urgent"])
+        }
+        #expect(ItemFilter.all.children(of: parent, sort: .priority, now: f.clock, calendar: calendar)
+                == [newChild, oldChild])
+        #expect(ItemFilter.all.children(of: parent, sort: .oldestFirst, now: f.clock, calendar: calendar)
+                == [oldChild, newChild])
+        #expect(ItemFilter.all.children(of: parent, sort: .newestFirst, now: f.clock, calendar: calendar)
+                == [newChild, oldChild])
+    }
+
+    @Test func doneKeepsTheCompletionOrderWithASort() throws {
+        let f = try Fixture()
+        let old = try f.add("Old")
+        let new = try f.add("New")
+        try f.repo.complete(new)
+        f.clock += 10
+        try f.repo.complete(old)
+        let roots = ItemFilter.done.roots(try f.repo.allItems(), sort: .newestFirst, now: f.clock,
+                                          calendar: f.repo.calendar)
+        #expect(roots.map(\.title) == ["Old", "New"])
+        #expect(!ItemFilter.done.usesSort)
+        #expect(ItemFilter.all.usesSort)
+    }
+
     @Test func newItemValuesMatchTheFilter() {
         #expect(ItemFilter.quadrant(.plan).newItem(title: "x").quadrant == .plan)
         #expect(ItemFilter.tag("home").newItem(title: "x").tags == ["home"])

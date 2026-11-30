@@ -62,7 +62,10 @@ The app has a sidebar (All, Today, Done, the four quadrants and the tags), an ou
 sub-items, and an inspector. Drag a row onto another row to make it a sub-item, or use Tab and
 Shift-Tab. To move the selected items to a quadrant, drag them onto the quadrant in the sidebar,
 or push ⌘1 (DO) to ⌘4 (ELIMINATE). ⌃⌘↑ and ⌃⌘↓ raise and lower the rank. The Item menu and the
-right-click menu of a row have the same commands. A menu bar item gives quick add and the open
+right-click menu of a row have the same commands. View ▸ Sort By sets the order of the outline:
+Priority (quadrant, then rank; the default), Oldest First or Newest First. ⌃⌘S changes to the
+next order, and the toolbar shows the current order. Done always shows the newest completed
+items first. A menu bar item gives quick add and the open
 DO items. The app syncs with iCloud.
 
 The CLI is in the app at `Rem.app/Contents/Helpers/rem`. A change from the CLI shows in the open

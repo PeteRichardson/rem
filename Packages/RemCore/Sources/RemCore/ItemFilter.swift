@@ -28,7 +28,21 @@ public enum ItemFilter: Hashable, Sendable {
         }
     }
 
-    public func roots(_ items: [Item], now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+    /// False for Done: it always shows the newest completed items first.
+    public var usesSort: Bool { self != .done }
+
+    /// The top-level rows. With a `sort`, each view but Done uses that order; without one,
+    /// each view has its own order (as the widgets and the CLI show it).
+    public func roots(_ items: [Item], sort: ItemSort? = nil, now: Date = Date(),
+                      calendar: Calendar = .current) -> [Item] {
+        let roots = ownOrderRoots(items, now: now, calendar: calendar)
+        guard let sort, usesSort else { return roots }
+        return sort.sorted(roots)
+    }
+
+    /// The top-level rows in the view's own order: due date for Today, completion date for
+    /// Done, grid order for a quadrant, else manual order.
+    private func ownOrderRoots(_ items: [Item], now: Date, calendar: Calendar) -> [Item] {
         let visible = items.filter { $0.isVisible(on: now, calendar: calendar) }
         switch self {
         case .all:
@@ -49,9 +63,12 @@ public enum ItemFilter: Hashable, Sendable {
         }
     }
 
-    public func children(of item: Item, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+    /// The sub-items shown under a row: in manual order, or in the order of `sort`.
+    public func children(of item: Item, sort: ItemSort? = nil, now: Date = Date(),
+                         calendar: Calendar = .current) -> [Item] {
         if self == .done { return [] }
-        return item.sortedChildren.filter { $0.isVisible(on: now, calendar: calendar) }
+        let children = item.sortedChildren.filter { $0.isVisible(on: now, calendar: calendar) }
+        return sort?.sorted(children) ?? children
     }
 
     /// Values for an item made while this filter is shown, so that the new item shows in it.

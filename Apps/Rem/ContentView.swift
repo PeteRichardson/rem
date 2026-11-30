@@ -40,6 +40,7 @@ struct ContentView: View {
                         Button("Print Selected Labels") { workspace.printSelection() }
                             .disabled(workspace.selection.isEmpty)
                     }
+                SortMenu(workspace: workspace)
                 Button("Inspector", systemImage: "sidebar.right") { workspace.toggleInspector() }
                     .help("Show or hide the inspector (⌥⌘I)")
             }
@@ -128,7 +129,7 @@ struct OutlineView: View {
         @Bindable var workspace = workspace
         let filter = workspace.currentFilter
         let now = Date()
-        let roots = filter.roots(items, now: now)
+        let roots = filter.roots(items, sort: workspace.sort, now: now)
         let ids = store.shortIDs()
         Group {
             if roots.isEmpty {
@@ -139,7 +140,8 @@ struct OutlineView: View {
                 }
             } else {
                 List(selection: $workspace.selection) {
-                    OutlineLevel(items: roots, parent: nil, context: .init(filter: filter, now: now, ids: ids))
+                    OutlineLevel(items: roots, parent: nil,
+                                 context: .init(filter: filter, sort: workspace.sort, now: now, ids: ids))
                 }
                 // The selection, or only the row of the click when that row is not selected.
                 .contextMenu(forSelectionType: UUID.self) { ids in
@@ -160,6 +162,7 @@ struct OutlineView: View {
 /// Values that every row of one outline uses.
 struct OutlineContext {
     var filter: ItemFilter
+    var sort: ItemSort
     var now: Date
     var ids: [UUID: String]
 }
@@ -188,7 +191,7 @@ struct OutlineNode: View {
     let context: OutlineContext
 
     var body: some View {
-        let children = context.filter.children(of: item, now: context.now)
+        let children = context.filter.children(of: item, sort: context.sort, now: context.now)
         if children.isEmpty {
             row
         } else {
@@ -209,6 +212,41 @@ struct OutlineNode: View {
             .tag(item.uuid)
             .draggable(item.uuid.uuidString)
             .dropDestination(for: String.self) { ids, _ in workspace.drop(ids, onto: item) }
+    }
+}
+
+// MARK: - Sort
+
+/// The toolbar control that shows the order of the outline in text, for example
+/// "Sort: Priority". A click shows the same choices as View ▸ Sort By. Done always shows
+/// the newest completed items first, so there the control only shows that.
+struct SortMenu: View {
+    @Bindable var workspace: Workspace
+
+    var body: some View {
+        let usesSort = workspace.currentFilter.usesSort
+        Menu {
+            SortPicker(workspace: workspace)
+        } label: {
+            Text("Sort: \(usesSort ? workspace.sort.title : "Completion Date")")
+        }
+        .fixedSize()
+        .disabled(!usesSort)
+        .help("The order of the items. Press ⌃⌘S for the next order.")
+    }
+}
+
+/// One choice for each order, with a check mark on the current order.
+struct SortPicker: View {
+    @Bindable var workspace: Workspace
+
+    var body: some View {
+        Picker("Sort By", selection: $workspace.sort) {
+            ForEach(ItemSort.allCases, id: \.self) { sort in
+                Text(sort.title).tag(sort)
+            }
+        }
+        .pickerStyle(.inline)
     }
 }
 
