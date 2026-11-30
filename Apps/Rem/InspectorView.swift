@@ -22,12 +22,11 @@ private struct ItemInspector: View {
     @Environment(Workspace.self) private var workspace
     let item: Item
 
-    @State private var title = ""
-    /// The title that `title` showed when it was last set from the item. `saveTitle()` saves
-    /// only a change that the user made, so an old copy does not replace a newer title (for
-    /// example, a title typed in the outline row just before the selection moves).
-    @State private var shownTitle = ""
-    @State private var notes = ""
+    /// The title and the notes save only a change that the user made, so an old copy does not
+    /// replace a newer value (a title typed in the outline row just before the selection moves,
+    /// an Undo, `rem edit`, or a sync).
+    @State private var title = TextDraft()
+    @State private var notes = TextDraft()
     @State private var tagText = ""
     /// The tags that `tagText` showed when it was last set from the item. `saveTags()` applies
     /// only what the user changed from these, so a tag added another way (a #tag in the title,
@@ -37,9 +36,9 @@ private struct ItemInspector: View {
     var body: some View {
         Form {
             Section {
-                ProseField(label: "Title", text: $title)
+                ProseField(label: "Title", text: $title.text)
                     .onSubmit(saveTitle)
-                ProseField(label: "Notes", text: $notes)
+                ProseField(label: "Notes", text: $notes.text)
                     .lineLimit(3...10)
             }
 
@@ -106,27 +105,23 @@ private struct ItemInspector: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: load)
-        .onChange(of: item.title) { _, _ in showTitle() }
+        .onChange(of: item.title) { _, _ in title.show(item.title) }
+        .onChange(of: item.notes) { _, _ in notes.show(item.notes) }
         .onChange(of: item.tagNames) { _, _ in showTags() }
         .onDisappear {
             saveTitle()
             saveNotes()
             saveTags()
         }
-        .onChange(of: notes) { _, _ in saveNotesSoon() }
+        .onChange(of: notes.text) { _, _ in if notes.edit != nil { saveNotesSoon() } }
     }
 
     @State private var notesTask: Task<Void, Never>?
 
     private func load() {
-        showTitle()
-        notes = item.notes
+        title.show(item.title)
+        notes.show(item.notes)
         showTags()
-    }
-
-    private func showTitle() {
-        title = item.title
-        shownTitle = item.title
     }
 
     private func showTags() {
@@ -139,12 +134,12 @@ private struct ItemInspector: View {
     /// "Buy cereal #Groceries" sets the title "Buy cereal" and adds the tag `groceries`.
     /// Text with only tag words keeps the old title.
     private func saveTitle() {
-        guard isLive, title != shownTitle else { return }
-        let (value, tags) = TitleParser.split(title)
+        guard isLive, let edit = title.edit else { return }
+        let (value, tags) = TitleParser.split(edit)
         if !value.isEmpty, item.isChanged(byTitle: value, tags: tags) {
             store.perform("Rename Item") { try $0.edit(item, title: value, addingTags: tags) }
         }
-        showTitle()
+        title.show(item.title)
     }
 
     private func saveNotesSoon() {
@@ -157,8 +152,12 @@ private struct ItemInspector: View {
     }
 
     private func saveNotes() {
-        guard isLive, notes != item.notes else { return }
-        store.perform("Change Notes") { try $0.edit(item, notes: notes) }
+        guard isLive, let edit = notes.edit else { return }
+        // Not `show(item.notes)`, as for the title: when the save fails, the field keeps the
+        // text that the user typed.
+        if store.perform("Change Notes", { try $0.edit(item, notes: edit) }) != nil {
+            notes.saved()
+        }
     }
 
     private func saveTags() {
