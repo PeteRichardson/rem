@@ -60,6 +60,12 @@ struct SettingsView: View {
                 }
                 LabeledContent("iCloud sync", value: store.syncsWithICloud ? "On" : "Off (test store)")
             }
+            Section("Build") {
+                buildRow("App", BuildStamp.main)
+                if let widget = widgetBuild {
+                    buildRow("Widget", widget)
+                }
+            }
             Section("Command-Line Tool") {
                 Text("To install `rem`, run this in Terminal:")
                 Text("\(Bundle.main.bundlePath)/Contents/Helpers/rem install")
@@ -70,6 +76,21 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 460)
         .onAppear(perform: load)
+    }
+
+    /// The widget in this copy of Rem.app. The system can use the widget of another copy:
+    /// `pluginkit -mAvvv -i com.peterichardson.rem.widget` shows which one.
+    private var widgetBuild: BuildStamp? {
+        Bundle.main.builtInPlugInsURL
+            .flatMap { Bundle(url: $0.appendingPathComponent("RemWidget.appex")) }
+            .map(BuildStamp.init(bundle:))
+    }
+
+    private func buildRow(_ label: String, _ build: BuildStamp) -> some View {
+        LabeledContent(label) {
+            Text(build.stamp).textSelection(.enabled).font(.caption.monospaced())
+        }
+        .help(build.path)
     }
 
     private func load() {

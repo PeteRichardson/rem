@@ -39,9 +39,23 @@ app: project
 	xcodebuild -project Rem.xcodeproj -scheme Rem -configuration Release \
 		-derivedDataPath build/DerivedData -allowProvisioningUpdates build
 
+LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+# Installs Rem.app in /Applications and makes it the only registered copy. The copies in
+# build/ have the same bundle IDs; when they stay registered, the system can use their widget.
+# To see which widget copy the system uses: pluginkit -mAvvv -i com.peterichardson.rem.widget
 install-app: app
+	osascript -e 'tell application id "com.peterichardson.rem" to quit' 2>/dev/null || true
 	rm -rf /Applications/Rem.app
 	cp -R $(APP) /Applications/
+	for app in build/DerivedData/Build/Products/*/Rem.app; do \
+		pluginkit -r "$$app/Contents/PlugIns/RemWidget.appex" 2>/dev/null || true; \
+		$(LSREGISTER) -u "$$app" 2>/dev/null || true; \
+	done
+	$(LSREGISTER) -f -R /Applications/Rem.app
+	pluginkit -a /Applications/Rem.app/Contents/PlugIns/RemWidget.appex
+	killall chronod 2>/dev/null || true
+	open /Applications/Rem.app
 
 clean:
 	swift package --package-path $(PACKAGE) clean

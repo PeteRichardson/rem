@@ -1,6 +1,7 @@
 import RemCore
 import SwiftData
 import SwiftUI
+import os
 
 @main
 struct RemApp: App {
@@ -8,6 +9,8 @@ struct RemApp: App {
     @State private var store = AppStore()
 
     init() {
+        Logger(subsystem: "com.peterichardson.rem", category: "app")
+            .notice("Rem started from build \(BuildStamp.main.description, privacy: .public)")
         LoginItem.registerOnFirstLaunch()
         Notifier.shared.start()
     }

@@ -2,6 +2,7 @@ import RemCore
 import RemPrint
 import SwiftUI
 import WidgetKit
+import os
 
 /// The to-do list in the format of the printed label: a heading for each quadrant, then a
 /// checkbox line for each open item, with sub-items indented.
@@ -13,7 +14,8 @@ struct ListWidget: Widget {
             ListWidgetView(entry: entry)
         }
         .configurationDisplayName("Rem List")
-        .description("Your open items, as on the printed label.")
+        // The stamp shows in the widget gallery, so that you can see which copy you add.
+        .description("Your open items, as on the printed label. Build \(BuildStamp.main.stamp).")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
@@ -62,7 +64,11 @@ struct ListProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(Self.refresh))))
     }
 
+    /// See it with `log stream --predicate 'subsystem == "com.peterichardson.rem"'`.
+    static let log = Logger(subsystem: "com.peterichardson.rem", category: "widget")
+
     static func load(at date: Date, status printStatus: PrintStatus?) -> ListEntry {
+        log.notice("Widget timeline from build \(BuildStamp.main.description, privacy: .public)")
         let status = printStatus?.text
         let fontSize = WidgetFontSize.resolve()
         do {
