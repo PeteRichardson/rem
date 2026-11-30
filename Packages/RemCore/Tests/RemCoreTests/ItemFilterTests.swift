@@ -80,7 +80,7 @@ struct QuickEntryTests {
         let new = NewItem(quickEntry: "ui Call the bank #home")
         #expect(new.title == "Call the bank")
         #expect(new.quadrant == .doFirst && new.rank == .normal)
-        #expect(new.tags == ["#home"])
+        #expect(new.tags == ["home"])
     }
 
     @Test func oneWordIsATitleNotAPriority() {

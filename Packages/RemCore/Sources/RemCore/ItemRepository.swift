@@ -281,14 +281,16 @@ public final class ItemRepository {
         try context.save()
     }
 
-    /// Changes title, notes and due date. `nil` arguments stay as they are.
-    public func edit(_ item: Item, title: String? = nil, notes: String? = nil,
+    /// Changes title, notes and due date, and adds `addingTags` (the tags the item has stay).
+    /// `nil` arguments stay as they are. One save, so one undo step reverts all of it.
+    public func edit(_ item: Item, title: String? = nil, addingTags: [String] = [], notes: String? = nil,
                      dueDate: Date?? = nil, dueHasTime: Bool? = nil) throws {
         if let title {
             let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { throw RemError.emptyTitle }
             item.title = trimmed
         }
+        if !addingTags.isEmpty { try applyTags(item, add: addingTags, remove: []) }
         if let notes { item.notes = notes }
         if let dueDate { item.dueDate = dueDate }
         if let dueHasTime { item.dueHasTime = dueHasTime }

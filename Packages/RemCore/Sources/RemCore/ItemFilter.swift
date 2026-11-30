@@ -97,8 +97,7 @@ public extension NewItem {
             priority = first
             words.removeFirst()
         }
-        let isTag = { (word: String) in word.hasPrefix("#") && word.count > 1 }
-        self.init(title: words.filter { !isTag($0) }.joined(separator: " "),
-                  quadrant: priority?.quadrant, rank: priority?.rank, tags: words.filter(isTag))
+        let split = TitleParser.split(words.joined(separator: " "))
+        self.init(title: split.title, quadrant: priority?.quadrant, rank: priority?.rank, tags: split.tags)
     }
 }

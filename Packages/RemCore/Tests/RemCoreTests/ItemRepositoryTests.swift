@@ -252,4 +252,30 @@ struct ItemRepositoryTests {
         #expect(item.dueDate == nil && !item.dueHasTime)
         #expect(throws: RemError.emptyTitle) { try f.repo.edit(item, title: " ") }
     }
+
+    @Test func editAddsTagsAndKeepsTheTagsTheItemHas() throws {
+        let f = try Fixture()
+        _ = try f.add("Other", tags: ["home"])
+        let item = try f.add("Buy milk", tags: ["work"])
+        try f.repo.edit(item, title: "Buy oat milk", addingTags: ["home", "Urgent"])
+        #expect(item.title == "Buy oat milk")
+        #expect(item.tagNames == ["home", "urgent", "work"])
+        #expect(try f.repo.allTags().map(\.name).sorted() == ["home", "urgent", "work"])
+    }
+
+    @Test func typedTitleChangesTheItemOnlyWithANewTitleOrANewTag() throws {
+        let f = try Fixture()
+        let item = try f.add("Buy milk", tags: ["home"])
+        #expect(!item.isChanged(byTitle: "Buy milk", tags: []))
+        #expect(!item.isChanged(byTitle: "Buy milk", tags: ["home"]))
+        #expect(item.isChanged(byTitle: "Buy oat milk", tags: []))
+        #expect(item.isChanged(byTitle: "Buy milk", tags: ["home", "urgent"]))
+    }
+
+    @Test func editWithAnEmptyTitleAddsNoTags() throws {
+        let f = try Fixture()
+        let item = try f.add("Keep")
+        #expect(throws: RemError.emptyTitle) { try f.repo.edit(item, title: "", addingTags: ["home"]) }
+        #expect(item.title == "Keep" && item.tagNames.isEmpty)
+    }
 }

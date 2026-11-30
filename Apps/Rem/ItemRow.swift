@@ -85,7 +85,8 @@ struct ItemRow: View {
         guard item.modelContext != nil, !item.isDeleted else { return }
         if workspace.focusedTitle == item.uuid { workspace.focusedTitle = nil }
         let isNew = workspace.newItemID == item.uuid
-        let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "Buy cereal #Groceries": the title "Buy cereal" and the tag `groceries`.
+        let (title, tags) = TitleParser.split(draft)
         if title.isEmpty {
             if isNew {
                 workspace.newItemID = nil
@@ -95,7 +96,10 @@ struct ItemRow: View {
             }
             return
         }
-        if title != item.title { store.perform("Rename Item") { try $0.edit(item, title: title) } }
+        if item.isChanged(byTitle: title, tags: tags) {
+            store.perform("Rename Item") { try $0.edit(item, title: title, addingTags: tags) }
+        }
+        draft = item.title
         if andContinue && isNew {
             workspace.newItem(asChild: false)
         } else if isNew {

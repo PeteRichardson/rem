@@ -154,12 +154,11 @@ struct Add: ParsableCommand {
         let dueValue = try due.map(parseDue)
         let parentItem = try parent.map { try session.resolve([$0])[0] }
         // `rem ui Buy milk #home`: a word that starts with # is a tag.
-        let tagWords = title.filter { $0.hasPrefix("#") && $0.count > 1 }
-        let words = title.filter { !($0.hasPrefix("#") && $0.count > 1) }
+        let split = TitleParser.split(title.joined(separator: " "))
         let item = try remCall {
-            try session.repo.add(NewItem(title: words.joined(separator: " "), notes: notes,
+            try session.repo.add(NewItem(title: split.title, notes: notes,
                                          quadrant: priority?.quadrant, rank: priority?.rank,
-                                         tags: tag + tagWords, dueDate: dueValue?.date,
+                                         tags: tag + split.tags, dueDate: dueValue?.date,
                                          dueHasTime: dueValue?.hasTime ?? false),
                                  parent: parentItem)
         }
@@ -187,9 +186,11 @@ struct Edit: ParsableCommand {
         if due != nil && noDue { throw ValidationError("Use --due or --no-due, not both.") }
         let dueValue = try due.map(parseDue)
         let dueChange: Date?? = noDue ? .some(nil) : dueValue.map { .some($0.date) }
+        // `--title "Buy milk #home"` sets the title "Buy milk" and adds the tag.
+        let split = title.map(TitleParser.split)
         try remCall {
-            try session.repo.edit(item, title: title, notes: notes, dueDate: dueChange,
-                                  dueHasTime: dueValue.map(\.hasTime))
+            try session.repo.edit(item, title: split?.title, addingTags: split?.tags ?? [], notes: notes,
+                                  dueDate: dueChange, dueHasTime: dueValue.map(\.hasTime))
         }
         print(Format.line(item, id: session.id(item), color: Terminal.useColor))
     }
