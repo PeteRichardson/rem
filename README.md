@@ -72,6 +72,8 @@ Center) shows the open items in the same format as the printed label. Click a ch
 complete an item and its sub-items, the printer button to print the label (as `rem print`), or
 an item to open it in the app. A change from the app, the CLI or iCloud shows in the widget at
 once while the app is open. A change that the widget makes reaches iCloud when the app opens.
+To change the widget text size (Small, Medium or Large), open Rem Settings > Widget. This
+setting is for this Mac only; it does not sync.
 
 To try the app on a test store, start it with `REM_STORE` set. The app is sandboxed, so the file
 must be in the App Group container:

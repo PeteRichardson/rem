@@ -22,6 +22,7 @@ struct ListEntry: TimelineEntry {
     var date: Date
     var list: WidgetList
     var status: String?
+    var fontSize: WidgetFontSize = .fallback
     /// Shown in place of the list when the store cannot open.
     var error: String?
 }
@@ -63,11 +64,12 @@ struct ListProvider: TimelineProvider {
 
     static func load(at date: Date, status printStatus: PrintStatus?) -> ListEntry {
         let status = printStatus?.text
+        let fontSize = WidgetFontSize.resolve()
         do {
             let job = try WidgetStore.printJob(try WidgetStore.repository())
-            return ListEntry(date: date, list: WidgetList(job), status: status)
+            return ListEntry(date: date, list: WidgetList(job), status: status, fontSize: fontSize)
         } catch {
-            return ListEntry(date: date, list: WidgetList(rows: []), status: status,
+            return ListEntry(date: date, list: WidgetList(rows: []), status: status, fontSize: fontSize,
                              error: "Rem cannot open its store: \(error.localizedDescription)")
         }
     }
@@ -77,23 +79,23 @@ struct ListWidgetView: View {
     let entry: ListEntry
     @Environment(\.widgetFamily) private var family
 
-    /// Approximately the rows that fit under the title bar, at the caption font size.
-    private var lines: Int { family == .systemMedium ? 6 : 17 }
+    private var lines: Int { entry.fontSize.lines(tall: family != .systemMedium) }
+    private var font: Font { entry.fontSize.font }
 
     var body: some View {
         let fit = entry.list.fitting(lines: lines)
         VStack(alignment: .leading, spacing: 2) {
             titleBar
             if let error = entry.error {
-                Text(error).font(.caption).foregroundStyle(.secondary)
+                Text(error).font(font).foregroundStyle(.secondary)
             } else if entry.list.rows.isEmpty {
-                Text("Nothing to do.").font(.caption).foregroundStyle(.secondary)
+                Text("Nothing to do.").font(font).foregroundStyle(.secondary)
             }
             ForEach(Array(fit.rows.enumerated()), id: \.offset) { _, row in
-                RowView(row: row)
+                RowView(row: row, font: font)
             }
             if fit.hiddenItems > 0 {
-                Text("+ \(fit.hiddenItems) more").font(.caption).foregroundStyle(.secondary)
+                Text("+ \(fit.hiddenItems) more").font(font).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -105,7 +107,7 @@ struct ListWidgetView: View {
     private var titleBar: some View {
         HStack(spacing: 6) {
             // A click here opens the app through `widgetURL`.
-            Label("Rem", systemImage: "checklist").font(.subheadline.weight(.semibold))
+            Label("Rem", systemImage: "checklist").font(entry.fontSize.titleFont.weight(.semibold))
             Spacer()
             if let status = entry.status {
                 Text(status).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -122,12 +124,13 @@ struct ListWidgetView: View {
 
 private struct RowView: View {
     let row: WidgetList.Row
+    let font: Font
 
     var body: some View {
         switch row {
         case .header(let title):
             Text(title)
-                .font(.caption.weight(.bold))
+                .font(font.weight(.bold))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .padding(.top, 2)
@@ -144,8 +147,26 @@ private struct RowView: View {
                     Text(title).lineLimit(1).foregroundStyle(.primary)
                 }
             }
-            .font(.caption)
+            .font(font)
             .padding(.leading, CGFloat(depth) * 14)
+        }
+    }
+}
+
+private extension WidgetFontSize {
+    /// The text of the rows. `small` is the size of the first widget.
+    var font: Font {
+        switch self {
+        case .small: .caption
+        case .medium: .callout
+        case .large: .body
+        }
+    }
+
+    var titleFont: Font {
+        switch self {
+        case .small: .subheadline
+        case .medium, .large: .headline
         }
     }
 }

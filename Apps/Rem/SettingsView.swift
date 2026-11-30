@@ -2,6 +2,7 @@ import RemCore
 import RemPrint
 import ServiceManagement
 import SwiftUI
+import WidgetKit
 
 /// Settings in the App Group defaults, so that the CLI reads them too.
 enum SharedDefaults {
@@ -17,6 +18,7 @@ struct SettingsView: View {
     @State private var port = ""
     @State private var alertTime = Date()
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var widgetFontSize = WidgetFontSize.resolve(defaults: SharedDefaults.suite)
 
     var body: some View {
         Form {
@@ -33,6 +35,15 @@ struct SettingsView: View {
                         SharedDefaults.suite.set((parts.hour ?? 9) * 60 + (parts.minute ?? 0),
                                                  forKey: SharedDefaults.allDayAlertKey)
                     }
+            }
+            Section("Widget") {
+                Picker("Text size", selection: $widgetFontSize) {
+                    ForEach(WidgetFontSize.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .onChange(of: widgetFontSize) { _, size in
+                    size.save(to: SharedDefaults.suite)
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
             }
             Section("General") {
                 Toggle("Open at login", isOn: $openAtLogin)
@@ -183,6 +194,16 @@ private extension InspectorStart {
         case .hidden: "Hidden"
         case .shown: "Shown"
         case .lastState: "As last time"
+        }
+    }
+}
+
+private extension WidgetFontSize {
+    var label: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
         }
     }
 }
