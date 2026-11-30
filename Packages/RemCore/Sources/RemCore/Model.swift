@@ -139,6 +139,31 @@ public final class QuadrantLabel {
     }
 }
 
+/// One app setting, as a text value under a key (see `SettingKey`). This is in the store, not
+/// in the App Group defaults, so that CloudKit syncs it to every device. There is one record
+/// for each key that has a value; `ItemRepository.mergeDuplicates()` merges the records that
+/// two devices make at one time.
+@Model
+public final class Setting {
+    /// `SettingKey.rawValue`.
+    public var key: String = ""
+    public var value: String = ""
+    public var modifiedAt: Date = Date()
+
+    public init(key: SettingKey, value: String, modifiedAt: Date = Date()) {
+        self.key = key.rawValue
+        self.value = value
+        self.modifiedAt = modifiedAt
+    }
+}
+
+public enum SettingKey: String, Sendable {
+    /// `InspectorStart.rawValue`.
+    case inspectorStart
+    /// `"true"` or `"false"`: the inspector state when the user last showed or hid it.
+    case inspectorLastShown
+}
+
 public extension Array where Element == Item {
     /// Manual order: `sortIndex`, then creation date, then ID (a total order, so output is stable).
     func sortedManually() -> [Item] {
@@ -166,6 +191,6 @@ public extension UUID {
 
 /// The schema, in one place for every process that opens the store.
 public enum RemSchema {
-    public static let models: [any PersistentModel.Type] = [Item.self, Tag.self, QuadrantLabel.self]
+    public static let models: [any PersistentModel.Type] = [Item.self, Tag.self, QuadrantLabel.self, Setting.self]
     public static var schema: Schema { Schema(models) }
 }

@@ -37,6 +37,11 @@ struct SettingsView: View {
             Section("General") {
                 Toggle("Open at login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, on in setLoginItem(on) }
+                Picker("Inspector in new windows", selection: Binding(
+                    get: { store.inspectorStart },
+                    set: { store.setInspectorStart($0) })) {
+                    ForEach(InspectorStart.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
             }
             Section("Store") {
                 LabeledContent("File") {
@@ -169,6 +174,16 @@ struct QuadrantNamesSection: View {
         guard let draft = drafts[quadrant]?[text], draft != store.names.text(quadrant, text) else { return }
         store.setQuadrantText(draft, quadrant, text)
         drafts[quadrant]?[text] = nil
+    }
+}
+
+private extension InspectorStart {
+    var label: String {
+        switch self {
+        case .hidden: "Hidden"
+        case .shown: "Shown"
+        case .lastState: "As last time"
+        }
     }
 }
 

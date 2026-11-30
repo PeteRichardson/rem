@@ -7,7 +7,7 @@ BIN      := $(PACKAGE)/.build/release/rem
 
 APP      := build/DerivedData/Build/Products/Release/Rem.app
 
-.PHONY: all build sign test install clean project app install-app
+.PHONY: all build sign test test-app install clean project app install-app
 
 all: sign
 
@@ -22,6 +22,11 @@ sign: build
 
 test:
 	swift test --package-path $(PACKAGE)
+
+# The Mac app's tests (Apps/RemTests). The host app uses a test store, not the shared one.
+test-app: project
+	xcodebuild test -project Rem.xcodeproj -scheme Rem -derivedDataPath build/DerivedData \
+		-allowProvisioningUpdates
 
 install: sign
 	$(BIN) install

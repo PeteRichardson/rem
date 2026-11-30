@@ -19,7 +19,12 @@ final class Workspace {
     var focusedTitle: UUID?
     /// The item made last with New Item. Return in its title makes the next one.
     var newItemID: UUID?
-    var showInspector = true
+    /// Set from the setting when the window opens. Each change is recorded, for a new window
+    /// with the setting "As last time". The toggle, the menu and a drag of the inspector edge
+    /// all come here.
+    var showInspector: Bool {
+        didSet { if showInspector != oldValue { store.recordInspector(shown: showInspector) } }
+    }
     /// The width of the outline column now.
     @ObservationIgnored var outlineWidth: CGFloat = 0
     /// The main window. Set by `WindowReader`.
@@ -29,6 +34,7 @@ final class Workspace {
 
     init(store: AppStore) {
         self.store = store
+        showInspector = store.inspectorShownInNewWindow
     }
 
     var currentFilter: ItemFilter { filter ?? .all }
