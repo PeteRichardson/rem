@@ -25,6 +25,10 @@ private struct ItemInspector: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var tagText = ""
+    /// The tags that `tagText` showed when it was last set from the item. `saveTags()` applies
+    /// only what the user changed from these, so a tag added another way (a #tag in the title,
+    /// another device) is not removed.
+    @State private var shownTags: Set<String> = []
 
     var body: some View {
         Form {
@@ -99,7 +103,7 @@ private struct ItemInspector: View {
         .formStyle(.grouped)
         .onAppear(perform: load)
         .onChange(of: item.title) { _, value in title = value }
-        .onChange(of: item.tagNames) { _, _ in tagText = item.tagNames.joined(separator: ", ") }
+        .onChange(of: item.tagNames) { _, _ in showTags() }
         .onDisappear {
             saveTitle()
             saveNotes()
@@ -113,15 +117,25 @@ private struct ItemInspector: View {
     private func load() {
         title = item.title
         notes = item.notes
+        showTags()
+    }
+
+    private func showTags() {
+        shownTags = Set(item.tagNames)
         tagText = item.tagNames.joined(separator: ", ")
     }
 
     private var isLive: Bool { item.modelContext != nil && !item.isDeleted }
 
+    /// "Buy cereal #Groceries" sets the title "Buy cereal" and adds the tag `groceries`.
+    /// Text with only tag words keeps the old title.
     private func saveTitle() {
-        let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isLive, !value.isEmpty, value != item.title else { return }
-        store.perform("Rename Item") { try $0.edit(item, title: value) }
+        guard isLive else { return }
+        let (value, tags) = TitleParser.split(title)
+        if !value.isEmpty, item.isChanged(byTitle: value, tags: tags) {
+            store.perform("Rename Item") { try $0.edit(item, title: value, addingTags: tags) }
+        }
+        title = item.title
     }
 
     private func saveNotesSoon() {
@@ -143,11 +157,10 @@ private struct ItemInspector: View {
         let wanted = Set(tagText.split(separator: ",")
             .map { Tag.normalize(String($0)) }
             .filter { !$0.isEmpty })
-        let current = Set(item.tagNames)
-        guard wanted != current else { return }
-        store.perform("Change Tags") {
-            try $0.updateTags(item, add: Array(wanted.subtracting(current)), remove: Array(current.subtracting(wanted)))
-        }
+        let add = wanted.subtracting(shownTags), remove = shownTags.subtracting(wanted)
+        guard !add.isEmpty || !remove.isEmpty else { return }
+        store.perform("Change Tags") { try $0.updateTags(item, add: Array(add), remove: Array(remove)) }
+        shownTags = wanted
     }
 }
 
