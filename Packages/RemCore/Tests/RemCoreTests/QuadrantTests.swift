@@ -46,13 +46,6 @@ struct QuadrantTests {
         }
     }
 
-    @Test func quadrantArguments() {
-        #expect(Quadrant(argument: "do") == .doFirst)
-        #expect(Quadrant(argument: "PLAN") == .plan)
-        #expect(Quadrant(argument: "Delegate") == .delegate)
-        #expect(Quadrant(argument: "nope") == nil)
-    }
-
     @Test func outOfRangeRemindersPriorityIsEliminate() {
         #expect(TPriority(remindersPriority: 12) == .nuni)
         #expect(TPriority(remindersPriority: 5) == .nui)

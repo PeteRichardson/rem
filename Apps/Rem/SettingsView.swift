@@ -25,6 +25,7 @@ struct SettingsView: View {
                 TextField("Port", text: $port, prompt: Text(String(PrinterSettings.fallback.port)))
                 Button("Save Printer") { savePrinter() }
             }
+            QuadrantNamesSection()
             Section("Alerts") {
                 DatePicker("All-day items alert at", selection: $alertTime, displayedComponents: .hourAndMinute)
                     .onChange(of: alertTime) { _, time in
@@ -90,5 +91,68 @@ enum LoginItem {
               Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
         defaults.set(true, forKey: SharedDefaults.loginItemAskedKey)
         try? SMAppService.mainApp.register()
+    }
+}
+
+/// The user's quadrant texts. They are in the store, so they sync to all devices and the CLI.
+/// A text field with no text shows the current value as its prompt; Return saves the text.
+struct QuadrantNamesSection: View {
+    @Environment(AppStore.self) private var store
+    @State private var drafts: [Quadrant: [QuadrantText: String]] = [:]
+
+    var body: some View {
+        Section {
+            ForEach(Quadrant.allCases, id: \.self) { quadrant in
+                DisclosureGroup {
+                    ForEach(QuadrantText.allCases, id: \.self) { text in
+                        field(quadrant, text)
+                    }
+                    Button("Reset to Defaults") {
+                        store.resetQuadrantText(quadrant)
+                        drafts[quadrant] = nil
+                    }
+                    .disabled(!QuadrantText.allCases.contains { store.names.isCustom(quadrant, $0) })
+                } label: {
+                    LabeledContent(quadrant.defaultTitle, value: store.names.title(quadrant))
+                }
+            }
+        } header: {
+            Text("Quadrants")
+        } footer: {
+            Text("These names sync to all your devices and to rem. Press Return to save a change.")
+        }
+    }
+
+    private func field(_ quadrant: Quadrant, _ text: QuadrantText) -> some View {
+        HStack {
+            TextField(text.label, text: Binding(
+                get: { drafts[quadrant]?[text] ?? store.names.text(quadrant, text) },
+                set: { drafts[quadrant, default: [:]][text] = $0 }))
+            .onSubmit { save(quadrant, text) }
+            if store.names.isCustom(quadrant, text) {
+                Button {
+                    store.resetQuadrantText(quadrant, text)
+                    drafts[quadrant]?[text] = nil
+                } label: { Image(systemName: "arrow.uturn.backward") }
+                .buttonStyle(.borderless)
+                .help("Use the default: \(quadrant.defaultText(text))")
+            }
+        }
+    }
+
+    private func save(_ quadrant: Quadrant, _ text: QuadrantText) {
+        guard let draft = drafts[quadrant]?[text], draft != store.names.text(quadrant, text) else { return }
+        store.setQuadrantText(draft, quadrant, text)
+        drafts[quadrant]?[text] = nil
+    }
+}
+
+private extension QuadrantText {
+    var label: String {
+        switch self {
+        case .title: "Name"
+        case .heading: "Heading"
+        case .action: "Action"
+        }
     }
 }

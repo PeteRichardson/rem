@@ -64,7 +64,7 @@ private struct ItemInspector: View {
                 Picker("Quadrant", selection: Binding(
                     get: { item.quadrant },
                     set: { q in store.perform("Change Priority") { try $0.setPriority([item], quadrant: q, rank: item.rank) } })) {
-                    ForEach(Quadrant.allCases, id: \.self) { Text($0.title.capitalized).tag($0) }
+                    ForEach(Quadrant.allCases, id: \.self) { Text(store.names.pickerTitle($0)).tag($0) }
                 }
                 Picker("Rank", selection: Binding(
                     get: { item.rank },
@@ -148,6 +148,13 @@ private struct ItemInspector: View {
         store.perform("Change Tags") {
             try $0.updateTags(item, add: Array(wanted.subtracting(current)), remove: Array(current.subtracting(wanted)))
         }
+    }
+}
+
+extension QuadrantNames {
+    /// "Do" for the default "DO"; the user's title as the user typed it.
+    func pickerTitle(_ quadrant: Quadrant) -> String {
+        isCustom(quadrant, .title) ? title(quadrant) : title(quadrant).capitalized
     }
 }
 

@@ -29,7 +29,7 @@ struct PrintJobViewTests {
         try add("Plan trip", .plan)
         try add("Old", .plan, done: true)
 
-        let job = try PrintJob.view(.all, repo: repo)
+        let job = try PrintJob.view(.all, repo: repo, names: QuadrantNames())
 
         #expect(job.lines() == [
             .header("URGENT/IMPORTANT"), .item("[ ] Call"), .blank,
@@ -41,7 +41,7 @@ struct PrintJobViewTests {
         try add("Call", .doFirst)
         try add("Plan trip", .plan)
 
-        let job = try PrintJob.view(.quadrant(.plan), repo: repo)
+        let job = try PrintJob.view(.quadrant(.plan), repo: repo, names: QuadrantNames())
 
         #expect(job.lines() == [.header("NOT URGENT/IMPORTANT"), .item("[ ] Plan trip")])
     }
@@ -51,7 +51,7 @@ struct PrintJobViewTests {
         try add("Call", .doFirst)
         try add("Paint", .plan, tags: ["home"], done: true)
 
-        let job = try PrintJob.view(.tag("home"), repo: repo)
+        let job = try PrintJob.view(.tag("home"), repo: repo, names: QuadrantNames())
 
         #expect(job.lines() == [.header("#home"), .item("[ ] Mow")])
     }

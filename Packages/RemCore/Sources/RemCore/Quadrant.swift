@@ -21,8 +21,8 @@ public enum Quadrant: String, CaseIterable, Codable, Sendable {
     public var isUrgent: Bool { self == .doFirst || self == .delegate }
     public var isImportant: Bool { self == .doFirst || self == .plan }
 
-    /// The action title shown on the grid.
-    public var title: String {
+    /// The action title shown on the grid, when the user did not set one (`QuadrantNames`).
+    public var defaultTitle: String {
         switch self {
         case .doFirst: "DO"
         case .plan: "PLAN"
@@ -31,8 +31,8 @@ public enum Quadrant: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// The box heading shown on the console grid.
-    public var heading: String {
+    /// The box heading shown on the console grid, when the user did not set one.
+    public var defaultHeading: String {
         switch self {
         case .doFirst: "URGENT/IMPORTANT"
         case .plan: "NOT URGENT/IMPORTANT"
@@ -41,22 +41,15 @@ public enum Quadrant: String, CaseIterable, Codable, Sendable {
         }
     }
 
-    /// What the Eisenhower method says to do with items in this quadrant.
-    public var action: String {
+    /// What the Eisenhower method says to do with items in this quadrant, when the user did
+    /// not set a text.
+    public var defaultAction: String {
         switch self {
         case .doFirst: "Do it at once, and do it yourself."
         case .plan: "Give it an end date, and do it yourself."
         case .delegate: "Delegate it."
         case .eliminate: "Drop it."
         }
-    }
-
-    /// Accepts the raw value ("do", "plan", ...) or the title, case-insensitive.
-    public init?(argument: String) {
-        let lower = argument.lowercased()
-        guard let match = Quadrant.allCases.first(where: { $0.rawValue == lower || $0.title.lowercased() == lower })
-        else { return nil }
-        self = match
     }
 }
 

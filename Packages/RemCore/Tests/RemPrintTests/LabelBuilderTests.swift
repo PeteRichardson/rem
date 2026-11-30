@@ -1,4 +1,5 @@
 import LabelKit
+import RemCore
 import Testing
 @testable import RemPrint
 
@@ -48,5 +49,13 @@ struct PrintJobTests {
             .init(title: "PLAN", items: []),
         ])
         #expect(job.lines() == [.header("DO"), .item("[ ] Call")])
+    }
+
+    @Test func gridSectionsUseTheCustomHeadings() throws {
+        var names = QuadrantNames()
+        try names.set("Now", .doFirst, .heading)
+        let job = PrintJob.grid([:], quadrants: [.doFirst, .plan], names: names)
+        #expect(job == .sections([.init(title: "Now", items: []),
+                                  .init(title: "NOT URGENT/IMPORTANT", items: [])]))
     }
 }

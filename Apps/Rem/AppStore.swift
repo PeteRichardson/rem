@@ -25,6 +25,9 @@ final class AppStore {
     let storePath: String
     let syncsWithICloud: Bool
     var message: AppMessage?
+    /// The user's quadrant texts. Read again on each reload, so a change in the CLI or on
+    /// another device shows here.
+    private(set) var names = QuadrantNames()
 
     /// The window's undo manager. The context records its changes there.
     var undoManager: UndoManager? {
@@ -66,6 +69,7 @@ final class AppStore {
         repo = ItemRepository(context: context)
         if let openError { message = AppMessage(title: "Cannot Open the Store", text: openError) }
         _ = try? repo.mergeDuplicates()
+        refreshNames()
         startObserving()
     }
 
@@ -105,6 +109,37 @@ final class AppStore {
         context.undoManager = undoManager
         repo = ItemRepository(context: context)
         _ = try? repo.mergeDuplicates()
+        refreshNames()
+    }
+
+    private func refreshNames() {
+        // Set only on a change: each reload would otherwise redraw every view that shows a name.
+        let new = (try? repo.quadrantNames()) ?? QuadrantNames()
+        if new != names { names = new }
+    }
+
+    // MARK: - Quadrant names
+
+    /// Sets one quadrant text. An empty text or a title in use shows an alert.
+    func setQuadrantText(_ value: String, _ quadrant: Quadrant, _ text: QuadrantText) {
+        settingsChange { try $0.setQuadrantText(value, quadrant, text) }
+    }
+
+    func resetQuadrantText(_ quadrant: Quadrant, _ text: QuadrantText? = nil) {
+        settingsChange { try $0.resetQuadrantText(quadrant, text) }
+    }
+
+    /// A settings change is not on the window's undo stack: the user cannot see it there.
+    private func settingsChange(_ body: (ItemRepository) throws -> Void) {
+        let undo = context.undoManager
+        context.undoManager = nil
+        defer { context.undoManager = undo }
+        do {
+            try body(repo)
+        } catch {
+            message = AppMessage(title: "Cannot Change the Quadrant", text: error.localizedDescription)
+        }
+        refreshNames()
     }
 
     private func scheduleReload() {

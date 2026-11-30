@@ -17,12 +17,13 @@ public enum ItemFilter: Hashable, Sendable {
     /// Visible items with this tag (a normalized name).
     case tag(String)
 
-    public var title: String {
+    /// The sidebar name. A quadrant shows the user's title from `names`.
+    public func title(_ names: QuadrantNames) -> String {
         switch self {
         case .all: "All"
         case .today: "Today"
         case .done: "Done"
-        case .quadrant(let quadrant): quadrant.title
+        case .quadrant(let quadrant): names.title(quadrant)
         case .tag(let name): "#\(name)"
         }
     }

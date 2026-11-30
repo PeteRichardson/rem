@@ -201,7 +201,7 @@ final class Workspace {
     /// The selection has no effect.
     func printView() {
         do {
-            send(try .view(currentFilter, repo: repo))
+            send(try .view(currentFilter, repo: repo, names: store.names))
         } catch {
             store.message = AppMessage(title: "Cannot Print", text: error.localizedDescription)
         }

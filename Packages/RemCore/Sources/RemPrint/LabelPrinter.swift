@@ -20,23 +20,26 @@ public enum PrintJob: Sendable, Equatable {
     }
 
     /// The grid, with one section for each quadrant and open items only (as `rem print`).
+    /// The section titles are the headings from `names`.
     public static func grid(_ grid: [Quadrant: [Item]],
-                            quadrants: [Quadrant] = Quadrant.allCases) -> PrintJob {
-        .sections(quadrants.map { Section(title: $0.heading, items: open(grid[$0] ?? [])) })
+                            quadrants: [Quadrant] = Quadrant.allCases,
+                            names: QuadrantNames) -> PrintJob {
+        .sections(quadrants.map { Section(title: names.heading($0), items: open(grid[$0] ?? [])) })
     }
 
     /// The open items of a view of the app (as `rem print`, `--tag` and `--quadrant`).
     /// A tag view prints the tag's items under one heading. A quadrant view prints that
     /// quadrant. The other views print the grid.
-    public static func view(_ filter: ItemFilter, repo: ItemRepository) throws -> PrintJob {
+    public static func view(_ filter: ItemFilter, repo: ItemRepository,
+                            names: QuadrantNames) throws -> PrintJob {
         switch filter {
         case .quadrant(let quadrant):
-            return .grid(try repo.grid(), quadrants: [quadrant])
+            return .grid(try repo.grid(), quadrants: [quadrant], names: names)
         case .tag(let name):
-            return .sections([Section(title: filter.title,
+            return .sections([Section(title: filter.title(names),
                                       items: open(try repo.forest { $0.tagNames.contains(name) }))])
         case .all, .today, .done:
-            return .grid(try repo.grid())
+            return .grid(try repo.grid(), names: names)
         }
     }
 

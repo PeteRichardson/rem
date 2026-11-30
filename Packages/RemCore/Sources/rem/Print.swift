@@ -67,13 +67,10 @@ struct PrintCommand: AsyncParsableCommand {
         if let tag {
             filter = .tag(Tag.normalize(tag))
         } else if let quadrant {
-            guard let q = Quadrant(argument: quadrant) else {
-                throw ValidationError("'\(quadrant)' is not a quadrant. Use do, plan, delegate or eliminate.")
-            }
-            filter = .quadrant(q)
+            filter = .quadrant(try session.quadrant(quadrant))
         } else {
             filter = .all
         }
-        return try PrintJob.view(filter, repo: repo).lines(builder)
+        return try PrintJob.view(filter, repo: repo, names: session.names).lines(builder)
     }
 }

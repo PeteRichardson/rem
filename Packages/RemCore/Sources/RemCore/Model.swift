@@ -105,6 +105,40 @@ public final class Tag {
     }
 }
 
+/// The user's texts for one quadrant (see `QuadrantNames`). A `nil` text is the default.
+/// This is in the store, not in the App Group defaults, so that CloudKit syncs it to every
+/// device and the CLI reads it. There is one record for each quadrant that has a custom text;
+/// `ItemRepository.mergeDuplicates()` merges the records that two devices make at one time.
+@Model
+public final class QuadrantLabel {
+    /// `Quadrant.rawValue`.
+    public var quadrantValue: String = ""
+    public var title: String?
+    public var heading: String?
+    public var action: String?
+    public var modifiedAt: Date = Date()
+
+    public init(quadrant: Quadrant, modifiedAt: Date = Date()) {
+        quadrantValue = quadrant.rawValue
+        self.modifiedAt = modifiedAt
+    }
+
+    public var quadrant: Quadrant? { Quadrant(rawValue: quadrantValue) }
+
+    public subscript(text: QuadrantText) -> String? {
+        get { self[keyPath: Self.keyPath(text)] }
+        set { self[keyPath: Self.keyPath(text)] = newValue }
+    }
+
+    private static func keyPath(_ text: QuadrantText) -> ReferenceWritableKeyPath<QuadrantLabel, String?> {
+        switch text {
+        case .title: \.title
+        case .heading: \.heading
+        case .action: \.action
+        }
+    }
+}
+
 public extension Array where Element == Item {
     /// Manual order: `sortIndex`, then creation date, then ID (a total order, so output is stable).
     func sortedManually() -> [Item] {
@@ -132,6 +166,6 @@ public extension UUID {
 
 /// The schema, in one place for every process that opens the store.
 public enum RemSchema {
-    public static let models: [any PersistentModel.Type] = [Item.self, Tag.self]
+    public static let models: [any PersistentModel.Type] = [Item.self, Tag.self, QuadrantLabel.self]
     public static var schema: Schema { Schema(models) }
 }
