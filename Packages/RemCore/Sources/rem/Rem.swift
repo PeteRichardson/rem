@@ -66,7 +66,7 @@ final class SaveWatch: @unchecked Sendable {
 
 /// `t`'s short forms, rewritten to subcommands before parsing.
 enum TAliases {
-    static let shortCommands = ["c": "done", "d": "delete", "m": "prio", "h": "--help"]
+    static let shortCommands = ["c": "done", "d": "delete", "m": "pri", "h": "--help"]
 
     static func rewrite(_ arguments: [String]) -> [String] {
         guard let first = arguments.first else { return arguments }
@@ -76,7 +76,7 @@ enum TAliases {
             return command == "--help" ? [command] : [command, "--show-grid"] + rest
         }
         if TPriority(name: first) != nil, !rest.isEmpty {
-            return ["add", "--prio", first, "--show-grid", "--"] + rest
+            return ["add", "--pri", first, "--show-grid", "--"] + rest
         }
         return arguments
     }

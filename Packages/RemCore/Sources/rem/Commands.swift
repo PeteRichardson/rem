@@ -141,7 +141,7 @@ struct Add: ParsableCommand {
         discussion: "Short form: rem <priority> <title>, for example: rem ui Call the bank")
 
     @Argument(help: "The title.") var title: [String]
-    @Option(help: "Priority: a t name or digit (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var prio: String?
+    @Option(help: "Priority: a t name or digit (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var pri: String?
     @Option(help: "ID of the parent item.") var parent: String?
     @Option(help: "A tag. Use it again for more tags.") var tag: [String] = []
     @Option(help: "Due date: today, tomorrow, +3d, fri, 2026-12-01, with an optional HH:mm.") var due: String?
@@ -150,7 +150,7 @@ struct Add: ParsableCommand {
 
     func run() throws {
         let session = try Session.open()
-        let priority = try prio.map(parsePriority)
+        let priority = try pri.map(parsePriority)
         let dueValue = try due.map(parseDue)
         let parentItem = try parent.map { try session.resolve([$0])[0] }
         // `rem ui Buy milk #home`: a word that starts with # is a tag.
@@ -224,6 +224,7 @@ struct Move: ParsableCommand {
 
 struct Prio: ParsableCommand {
     static let configuration = CommandConfiguration(
+        commandName: "pri",
         abstract: "Change the priority (quadrant and rank) of items.",
         discussion: "Short form: rem m <priority> <ID>…")
 

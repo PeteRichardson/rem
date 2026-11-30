@@ -135,10 +135,10 @@ sub-items. Your IDs are different from these.
 |---------|-------------|
 | `grid` (default) | Show the Eisenhower grid. |
 | `list` | Show items as a tree. `--tag`, `--quadrant`, `--due overdue\|today\|week`, `--flat`, `--done`, `--json`. |
-| `add <title>` | Add an item. `--prio`, `--parent`, `--tag` (more than one is OK), `--due`, `--notes`. |
+| `add <title>` | Add an item. `--pri`, `--parent`, `--tag` (more than one is OK), `--due`, `--notes`. |
 | `edit <id>` | Change the title, notes or due date. `--title`, `--notes`, `--due`, `--no-due`. |
 | `move <id>` | Move an item. `--parent <id>`, `--top`, `--before <id>`, `--after <id>`. |
-| `prio <priority> <id>…` | Change the quadrant and rank. |
+| `pri <priority> <id>…` | Change the quadrant and rank. |
 | `tag <id> +a -b c` | Add (`+a`, or `c` with no sign) and remove (`-b`) tags. |
 | `tags` | Show all tags, with the number of open items. `--items` shows the items. |
 | `done <id>…` | Complete items. `--with-children` also completes the open sub-items. |
