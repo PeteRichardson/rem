@@ -1,77 +1,226 @@
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/PeteRichardson/rem" alt="License"></a>
+</p>
+
 # rem
 
-A to-do system for macOS that sorts items into an Eisenhower grid. Items can have sub-items
-and tags. `rem` is the command-line tool. It keeps the short forms of
-[`t`](https://github.com/PeteRichardson/t) and can print lists on a Zebra ZD620 label printer.
+> _To-do items in an Eisenhower grid, from the terminal, the Mac app and the desktop widgets._
 
-```
-╭─ URGENT/IMPORTANT ──────┬─ NOT URGENT/IMPORTANT ───────╮
-│    4e5 1 Pay rent       │    f40 4 Trip (0/1)          │
-│                         │    df1 4   Book flight (0/1) │
-│                         │    95b 4     Pick seats      │
-├─ URGENT/NOT IMPORTANT ──┼─ NOT URGENT/NOT IMPORTANT ───┤
-│                         │                              │
-╰─────────────────────────┴──────────────────────────────╯
-```
+rem is a to-do system for macOS. It sorts each item into one of four quadrants (DO, PLAN,
+DELEGATE, ELIMINATE). Items can have sub-items and tags. There are three ways to use the same
+items: the `rem` command-line tool, the Rem Mac app, and two desktop widgets. All three use one
+shared store, which syncs through iCloud. `rem` keeps the short forms of
+[`t`](https://github.com/PeteRichardson/t), and it can print lists on a Zebra ZD620 label
+printer. It is for one person who works on a Mac. It does not use Reminders.app: `rem import`
+copies your open reminders one time.
+
+<!-- 🖊 TODO: Set project status — delete the others:
+> **Status:** Active development — commands and the store format can change.
+> **Status:** Stable — breaking changes only on major versions.
+> **Status:** Personal project — use at your own risk.
+-->
+
+---
+
+## Table of Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Build and install](#build-and-install)
+- [Quick start](#quick-start)
+- [CLI usage](#cli-usage)
+- [Examples](#examples)
+- [Mac app](#mac-app)
+- [Widgets](#widgets)
+- [Configuration](#configuration)
+- [Known limitations](#known-limitations)
+- [Contributing](#contributing)
+- [License](#license)
+
+---
+
+## Features
+
+- **Eisenhower grid** — each item is in one quadrant, with a rank (high, normal, low) in it.
+  The `t` priorities (`ui`, `nui`, `uni`, `nuni`, or a digit 0–9) set both.
+- **Sub-items and tags** — an item can have sub-items to any depth. A `#tag` in a title adds
+  the tag.
+- **Short IDs** — each item has a hex ID. Any unique prefix of 3 or more characters is
+  accepted.
+- **One store, three views** — a change from the CLI, the app, a widget or iCloud shows in the
+  others.
+- **Label printing** — `rem print` (and the app and the widget) prints an item and its open
+  sub-items, a tag, a quadrant or the full grid on a ZD620.
+- **Quadrant names that you set** — `rem config quadrant` or the app Settings. The names sync to
+  all devices.
+- **Due dates** — `today`, `tomorrow`, `+3d`, `fri` or `2026-12-01`, with an optional `HH:mm`.
+- **Reminders import** — a one-time copy of open reminders. A second run skips the reminders
+  that it imported before.
+
+---
 
 ## Requirements
 
 - macOS 15 or later, Swift 6
 - An Apple Development certificate, to sign the CLI into the App Group
 - For the Mac app: Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+- For printing (optional): a Zebra ZD620 label printer on the network
+
+<!-- 🖊 TODO: Confirm the minimum Xcode version (the project uses Swift 6.0 and the macOS 15 SDK). -->
+
+---
 
 ## Build and install
 
 ```sh
-make                 # build and sign
-make test            # run the package tests
-make test-app        # run the Mac app tests (the host app uses a test store)
+git clone https://github.com/PeteRichardson/rem.git
+cd rem
+make                 # build and sign the CLI
 make install         # link rem into ~/.local/bin
 ```
 
 `make` signs with the first Apple Development identity in your keychain. To use a different one,
 set `IDENTITY` to its name or SHA-1: `make IDENTITY="Apple Development: Your Name (XXXXXXXXXX)"`.
 
-## Use
-
-```sh
-rem                          # show the grid
-rem ui Call the bank #home   # add an item (priority "ui" = urgent, important)
-rem add --parent f40 Pack    # add a sub-item
-rem list                     # show items as a tree
-rem c 9d2                    # complete
-rem d 9d2                    # delete
-rem m uni a28                # change priority
-rem print f40                # print an item and its sub-items on the label printer
-rem config quadrant do Now   # rename a quadrant (syncs to the app and all devices)
-rem --help                   # all commands and priorities
-```
-
-Each item has a short hex ID. Any unique prefix of an ID is accepted.
-
-Set `REM_STORE` to a file path to use a test store in place of the shared store.
-
-## Mac app
+The Mac app:
 
 ```sh
 make app             # make Rem.xcodeproj, then build Rem.app
-make install-app     # copy Rem.app to /Applications
+make install-app     # copy Rem.app to /Applications and restart the widget daemon
 ```
 
-The app has a sidebar (All, Today, Done, the four quadrants and the tags), an outline with
-sub-items, and an inspector. Drag a row onto another row to make it a sub-item, or use Tab and
-Shift-Tab. To move the selected items to a quadrant, drag them onto the quadrant in the sidebar,
-or push ⌘1 (DO) to ⌘4 (ELIMINATE). ⌃⌘↑ and ⌃⌘↓ raise and lower the rank. The Item menu and the
-right-click menu of a row have the same commands. View ▸ Sort By sets the order of the outline:
-Priority (quadrant, then rank; the default), Oldest First or Newest First. ⌃⌘S changes to the
-next order, and the toolbar shows the current order. Done always shows the newest completed
-items first. A menu bar item gives quick add and the open
-DO items. The app syncs with iCloud.
+The Rem.app bundle includes the CLI at `Rem.app/Contents/Helpers/rem`. Settings in the app has
+a command that installs this CLI. `rem install --to <folder>` links the binary into a different
+folder (the default is `~/.local/bin`).
 
-The CLI is in the app at `Rem.app/Contents/Helpers/rem`. A change from the CLI shows in the open
-app at once. Settings has the quadrant names, how the inspector opens in a new window (hidden,
-shown, or as last time), the label printer address and the command that installs the CLI.
-The quadrant names and the inspector setting sync to all devices. The CLI also reads the quadrant names.
+<!-- 🖊 TODO: The app uses iCloud (CloudKit) and an App Group with team ID RFDDK5QUG8. Say what
+another developer must change (team, bundle IDs, container) to build and run it. -->
+
+Check the install:
+
+```sh
+rem --version
+```
+
+---
+
+## Quick start
+
+```sh
+rem ui Pay rent                      # add an item: priority "ui" = urgent, important
+rem nui Trip                         # add an item in PLAN
+rem add --parent 346 Book flight --tag travel
+rem                                  # show the grid
+```
+
+```
+╭─ URGENT/IMPORTANT ──────┬─ NOT URGENT/IMPORTANT ──────╮
+│    50a 2 Pay rent       │    346 5 Trip (0/1)         │
+│                         │    491 5   Book flight      │
+├─ URGENT/NOT IMPORTANT ──┼─ NOT URGENT/NOT IMPORTANT ──┤
+│                         │                             │
+╰─────────────────────────┴─────────────────────────────╯
+```
+
+Each row shows the ID, the `t` priority digit and the title. `(0/1)` is the number of done
+sub-items. Your IDs are different from these.
+
+---
+
+## CLI usage
+
+`rem` with no command shows the grid.
+
+| Command | Description |
+|---------|-------------|
+| `grid` (default) | Show the Eisenhower grid. |
+| `list` | Show items as a tree. `--tag`, `--quadrant`, `--due overdue\|today\|week`, `--flat`, `--done`, `--json`. |
+| `add <title>` | Add an item. `--prio`, `--parent`, `--tag` (more than one is OK), `--due`, `--notes`. |
+| `edit <id>` | Change the title, notes or due date. `--title`, `--notes`, `--due`, `--no-due`. |
+| `move <id>` | Move an item. `--parent <id>`, `--top`, `--before <id>`, `--after <id>`. |
+| `prio <priority> <id>…` | Change the quadrant and rank. |
+| `tag <id> +a -b c` | Add (`+a`, or `c` with no sign) and remove (`-b`) tags. |
+| `tags` | Show all tags, with the number of open items. `--items` shows the items. |
+| `done <id>…` | Complete items. `--with-children` also completes the open sub-items. |
+| `undone <id>…` | Open completed items again. |
+| `delete <id>…` | Delete items and their sub-items. An item with sub-items needs a yes, or `-y`. |
+| `print [<id>…]` | Print labels. `--tag`, `--tags`, `--quadrant`, `--preview` (iTerm2), `--zpl`, `--host`, `--port`. |
+| `import` | Copy open reminders from Reminders.app. `--list`, `--list-as-tag`, `--dry-run`. |
+| `config quadrant [<q>] [<title>]` | Show or change a quadrant's title. `--heading`, `--action`, `--reset`, `--reset-title`, `--reset-heading`, `--reset-action`. |
+| `install` | Link this binary into a folder on your PATH. `--to`. |
+
+`t` short forms: `rem <priority> <title>` adds, `rem c <id>…` completes, `rem d <id>…` deletes,
+`rem m <priority> <id>…` changes the priority, and `rem h` shows help. The short forms show the
+grid after the change.
+
+Priorities:
+
+| Quadrant | Meaning | High | Normal | Low |
+|----------|---------|------|--------|-----|
+| DO | urgent, important | `uih` 1 | `ui` 2 | `uil` 3 |
+| PLAN | not urgent, important | `nuih` 4 | `nui` 5 | `nuil` 6 |
+| DELEGATE | urgent, not important | `unih` 7 | `uni` 8 | `unil` 9 |
+| ELIMINATE | not urgent or important | | `nuni` 0 | |
+
+A new top-level item with no priority goes in DELEGATE with the normal rank. A new sub-item goes
+in the quadrant of its parent.
+
+`rem help <command>` shows all the options of a command.
+
+---
+
+## Examples
+
+```sh
+rem list --tag travel                # the items with the tag travel, as a tree
+rem list --due today --flat          # what is due today, one line each
+rem m uni 50a                        # move 50a to DELEGATE
+rem tag 491 +booked -travel          # change the tags
+rem edit 491 --due "fri 09:00"       # set a due date with a time
+rem c 491                            # complete it, then show the grid
+rem print 346                        # print Trip and its open sub-items on the label printer
+rem print --quadrant do --preview    # see the DO label in iTerm2, do not print
+rem import --list-as-tag --dry-run   # see what the Reminders import will add
+rem config quadrant do Now           # rename DO on all devices
+```
+
+---
+
+## Mac app
+
+<!-- 🖊 TODO: Add a screenshot of the main window (sidebar, outline, inspector):
+<p align="center">
+  <img src="docs/images/app.png" alt="Rem Mac app" width="800">
+</p>
+-->
+
+The app has a sidebar (All, Today, Done, the four quadrants and the tags), an outline with
+sub-items, and an inspector. Drag a row onto another row to make it a sub-item. To move the
+selected items to a quadrant, drag them onto the quadrant in the sidebar. View ▸ Sort By sets
+the order of the outline: Priority (quadrant, then rank; the default), Oldest First or Newest
+First. The toolbar shows the current order. Done always shows the newest completed items first.
+The Item menu and the right-click menu of a row have the same commands. A menu bar item gives
+quick add and the open DO items. A change from the CLI shows in the open app at once.
+
+| Keys | Action |
+|------|--------|
+| ⌘N | New item |
+| ⇧⌘N | New sub-item |
+| ⌘↩ | Complete the selected items |
+| ⌘] or Tab | Indent (make a sub-item of the item above) |
+| ⌘[ or ⇧Tab | Outdent |
+| ⌥⌘↑ / ⌥⌘↓ | Move up / down |
+| ⌘1 – ⌘4 | Move to DO, PLAN, DELEGATE, ELIMINATE |
+| ⌃⌘↑ / ⌃⌘↓ | Raise / lower the rank |
+| ⌘⌫ | Delete |
+| ⌥⌘I | Show or hide the inspector |
+| ⌃⌘S | Next sort order |
+| ⌘P | Print labels for the current view |
+| ⌃⌘P | Print labels for the selected items |
+
+---
+
+## Widgets
 
 The **Rem List** widget (medium, large and extra-large sizes, on the desktop or in Notification
 Center) shows the open items in the same format as the printed label. Click a checkbox to
@@ -85,18 +234,67 @@ To move or reprioritize items from a widget, click the select button, then click
 Click a quadrant heading to move the selected items to that quadrant. The arrow buttons move
 them up or down, and the H, N and L buttons set the rank. Click Done to stop.
 
-A change from the app, the CLI or iCloud shows in the widget at
-once while the app is open. A change that the widget makes reaches iCloud when the app opens.
-To change the widget text size (Small, Medium or Large), open Rem Settings > Widget. This
-setting is for this Mac only; it does not sync.
+---
 
-To try the app on a test store, start it with `REM_STORE` set. The app is sandboxed, so the file
-must be in the App Group container:
+## Configuration
+
+### App Settings
+
+| Setting | Effect | Syncs |
+|---------|--------|-------|
+| Quadrant names | The title, the heading (grid and labels) and the action text (outline) of each quadrant. Also `rem config quadrant`. | All devices |
+| Inspector in a new window | Hidden, shown, or as last time. | All devices |
+| Label printer | Host and port of the ZD620. The CLI reads them too. | This Mac |
+| Widget text size | Small, Medium or Large. | This Mac |
+
+### Environment variables
+
+| Variable | Used by | Effect |
+|----------|---------|--------|
+| `REM_STORE` | CLI, app | A path to a test store, in place of the shared store. |
+| `LABELKIT_PRINTER_HOST` | CLI | The printer host, when `--host` is not given. |
+| `LABELKIT_PRINTER_PORT` | CLI | The printer port, when `--port` is not given. |
+| `NO_COLOR` | CLI | No color in the output. |
+| `COLUMNS` | CLI | The width of the grid. |
+
+The printer address comes from `--host`/`--port`, else the environment variables, else the app
+Settings, else the LabelKit default.
+
+The app is sandboxed, so a test store for the app must be in the App Group container:
 
 ```sh
 REM_STORE="$HOME/Library/Group Containers/RFDDK5QUG8.com.peterichardson.rem.shared/Library/Application Support/Rem/test.store" \
     build/DerivedData/Build/Products/Release/Rem.app/Contents/MacOS/Rem
 ```
+
+---
+
+## Known limitations
+
+- **macOS only.** The CLI, the app and the widgets are for macOS 15 or later. The core package
+  also builds for iOS 18 and watchOS 11, but this repo has no iPhone or Watch app.
+- **One printer model.** Printing supports only the Zebra ZD620, through LabelKit.
+- **Reminders import is flat.** EventKit does not show sub-tasks or tags from Reminders.app, so
+  they come in as flat items with no tags.
+- **Widget changes sync late.** A change that a widget makes reaches iCloud only when the app
+  opens.
+- **Signing is necessary.** The CLI must be signed with an Apple Development identity to open
+  the shared store without a prompt.
+
+<!-- 🖊 TODO: Review and expand. -->
+
+---
+
+## Contributing
+
+```sh
+make test            # the package tests (RemCore, RemPrint)
+make test-app        # the Mac app tests (the host app uses a test store)
+```
+
+<!-- 🖊 TODO: Say if you accept outside contributions, and how (issues first, PRs). -->
+
+---
 
 ## License
 
