@@ -53,23 +53,24 @@ struct PrintCommand: AsyncParsableCommand {
     private func makeLines(_ builder: LabelBuilder) throws -> [ListLine] {
         let session = try Session.open()
         let repo = session.repo
-        let open: ([Item]) -> [LabelNode] = { $0.filter { !$0.isCompleted }.map(LabelNode.init) }
 
         if !ids.isEmpty {
             return builder.lines(forItems: try session.resolve(ids).map(LabelNode.init))
         }
-        if let tag {
-            let name = Tag.normalize(tag)
-            let items = try repo.forest { $0.tagNames.contains(name) }
-            return builder.lines(forSections: [(title: "#\(name)", items: open(items))])
-        }
         if tags {
             let groups = try repo.tagGroups().map { group in
-                (title: group.name.map { "#\($0)" } ?? "Untagged", items: open(group.items))
+                PrintJob.Section(title: group.name.map { "#\($0)" } ?? "Untagged", items: PrintJob.open(group.items))
             }
-            return builder.lines(forSections: groups)
+            return PrintJob.sections(groups).lines(builder)
         }
-        let quadrants = try quadrant.map { [try session.quadrant($0)] } ?? Quadrant.allCases
-        return PrintJob.grid(try repo.grid(), quadrants: quadrants, names: session.names).lines(builder)
+        let filter: ItemFilter
+        if let tag {
+            filter = .tag(Tag.normalize(tag))
+        } else if let quadrant {
+            filter = .quadrant(try session.quadrant(quadrant))
+        } else {
+            filter = .all
+        }
+        return try PrintJob.view(filter, repo: repo, names: session.names).lines(builder)
     }
 }
