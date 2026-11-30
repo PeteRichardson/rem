@@ -278,4 +278,28 @@ struct ItemRepositoryTests {
         #expect(throws: RemError.emptyTitle) { try f.repo.edit(item, title: "", addingTags: ["home"]) }
         #expect(item.title == "Keep" && item.tagNames.isEmpty)
     }
+
+    @Test func widgetCompletesAnItemByItsIDInANewContext() throws {
+        let f = try Fixture()
+        let trip = try f.add("Trip")
+        let hotel = try f.add("Hotel", under: trip)
+        let other = try f.add("Other")
+        try f.repo.context.save()
+
+        // The widget opens its own context, and knows only the uuid from its last reload.
+        let widget = ItemRepository(context: ModelContext(f.container), now: { f.clock })
+        let item = try widget.item(withID: trip.uuid)
+        try widget.complete(item, withChildren: true)
+
+        let check = ItemRepository(context: ModelContext(f.container))
+        #expect(try check.item(withID: trip.uuid).completedAt == f.clock)
+        #expect(try check.item(withID: hotel.uuid).isCompleted)
+        #expect(try !check.item(withID: other.uuid).isCompleted)
+    }
+
+    @Test func unknownIDIsNotFound() throws {
+        let f = try Fixture()
+        let id = UUID(uuidString: "00000000-0000-0000-0000-0000000000AB")!
+        #expect(throws: RemError.notFound("000000000000000000000000000000ab")) { try f.repo.item(withID: id) }
+    }
 }

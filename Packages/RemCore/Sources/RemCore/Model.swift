@@ -64,14 +64,20 @@ public final class Item {
     /// The item's ID as 32 lower-case hex characters, with no dashes.
     public var hexID: String { uuid.hexString }
 
-    /// `true` for ancestors of this item (its parent, the parent's parent, ...).
-    public func hasAncestor(_ other: Item) -> Bool {
+    /// The parent, the parent's parent, ... up to the top item.
+    public var ancestors: [Item] {
+        var result: [Item] = []
         var node = parent
         while let current = node {
-            if current === other { return true }
+            result.append(current)
             node = current.parent
         }
-        return false
+        return result
+    }
+
+    /// `true` for ancestors of this item (its parent, the parent's parent, ...).
+    public func hasAncestor(_ other: Item) -> Bool {
+        ancestors.contains { $0 === other }
     }
 
     /// Open items, and items completed today, stay in the normal views (as in `t`).

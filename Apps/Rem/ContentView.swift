@@ -48,6 +48,9 @@ struct ContentView: View {
         .environment(workspace)
         .focusedSceneValue(workspace)
         .onAppear { store.undoManager = undoManager }
+        .onOpenURL { url in
+            if let link = RemLink(url: url) { workspace.open(link) }
+        }
         .onChange(of: undoManager) { _, manager in store.undoManager = manager }
         .confirmationDialog(confirmTitle, isPresented: Binding(
             get: { workspace.confirmComplete != nil },

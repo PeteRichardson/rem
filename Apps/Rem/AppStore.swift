@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import RemCore
 import SwiftData
+import WidgetKit
 
 /// A message for the user, shown as an alert.
 struct AppMessage: Identifiable {
@@ -16,6 +17,9 @@ struct AppMessage: Identifiable {
 /// The CLI writes the same store file from another process. An open SwiftData context does
 /// not see those changes, so the app makes a new context when the CLI signals a change
 /// (`StoreChangeSignal`) or when CloudKit has imported changes.
+///
+/// The desktop widget reads the same store. The app reloads the widget after each save and
+/// each reload, so that changes from the app, the CLI and CloudKit show there.
 @Observable
 final class AppStore {
     let container: ModelContainer
@@ -43,6 +47,7 @@ final class AppStore {
     @ObservationIgnored private var signalObserver: StoreChangeObserver?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var widgetTask: Task<Void, Never>?
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         let location: StoreLocation
@@ -114,6 +119,12 @@ final class AppStore {
         repo = ItemRepository(context: context)
         _ = try? repo.mergeDuplicates()
         refreshSettings()
+        reloadWidgets()
+    }
+
+    /// One widget reload for a group of saves (for example a move, which saves each row).
+    private func reloadWidgets() {
+        debounce(&widgetTask, milliseconds: 300) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     private func refreshSettings() {
@@ -177,11 +188,16 @@ final class AppStore {
     }
 
     private func scheduleReload() {
-        reloadTask?.cancel()
-        reloadTask = Task {
-            try? await Task.sleep(for: .milliseconds(200))
+        debounce(&reloadTask, milliseconds: 200) { [weak self] in self?.reload() }
+    }
+
+    /// Runs `action` after `milliseconds`, unless a new call comes first.
+    private func debounce(_ task: inout Task<Void, Never>?, milliseconds: Int, _ action: @escaping () -> Void) {
+        task?.cancel()
+        task = Task {
+            try? await Task.sleep(for: .milliseconds(milliseconds))
             guard !Task.isCancelled else { return }
-            reload()
+            action()
         }
     }
 
@@ -196,6 +212,9 @@ final class AppStore {
             guard let event = note.userInfo?[key] as? NSPersistentCloudKitContainer.Event,
                   event.type == .import, event.endDate != nil, event.succeeded else { return }
             MainActor.assumeIsolated { self?.scheduleReload() }
+        })
+        observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reloadWidgets() }
         })
         // An undo changes the context; save it, as every other change is saved at once.
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
