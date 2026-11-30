@@ -8,14 +8,17 @@ import os
 /// checkbox line for each open item, with sub-items indented.
 struct ListWidget: Widget {
     static let kind = "com.peterichardson.rem.list"
+    /// The stamp shows in the widget gallery, so that you can see which copy you add. It is a
+    /// String, not an interpolated literal: WidgetKit stops the extension ("Formatted text for
+    /// `description` is not supported") for a description with format arguments.
+    static let description = "Your open items, as on the printed label. Build " + BuildStamp.main.stamp + "."
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: ListProvider()) { entry in
             ListWidgetView(entry: entry)
         }
         .configurationDisplayName("Rem List")
-        // The stamp shows in the widget gallery, so that you can see which copy you add.
-        .description("Your open items, as on the printed label. Build \(BuildStamp.main.stamp).")
+        .description(Self.description)
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }
