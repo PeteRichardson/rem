@@ -197,24 +197,23 @@ final class Workspace {
 
     // MARK: - Print
 
-    /// Prints the selected items, else the current view: a quadrant, a tag, or the grid.
-    func printLabels() {
-        let job: PrintJob
-        let selected = selectedItems.sortedManually()
-        if !selected.isEmpty {
-            job = .items(selected.map(LabelNode.init))
-        } else {
-            switch currentFilter {
-            case .quadrant(let quadrant):
-                job = .grid((try? repo.grid()) ?? [:], quadrants: [quadrant])
-            case .tag(let name):
-                let items = (try? repo.forest { $0.tagNames.contains(name) }) ?? []
-                job = .sections([.init(title: "#\(name)",
-                                       items: items.filter { !$0.isCompleted }.map(LabelNode.init))])
-            default:
-                job = .grid((try? repo.grid()) ?? [:])
-            }
+    /// Prints all the items in the current view (a quadrant, a tag, or the grid).
+    /// The selection has no effect.
+    func printView() {
+        do {
+            send(try .view(currentFilter, repo: repo))
+        } catch {
+            store.message = AppMessage(title: "Cannot Print", text: error.localizedDescription)
         }
+    }
+
+    /// Prints only the selected items.
+    func printSelection() {
+        guard !selection.isEmpty else { return }
+        send(.selection(selectedItems))
+    }
+
+    private func send(_ job: PrintJob) {
         let printer = PrinterSettings.resolve()
         let store = store
         Task {

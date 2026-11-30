@@ -33,8 +33,13 @@ struct ContentView: View {
                 Button("New Sub-item", systemImage: "text.badge.plus") { workspace.newItem(asChild: true) }
                     .help("New sub-item of the selected item (⇧⌘N)")
                     .disabled(workspace.selectedItem == nil)
-                Button("Print", systemImage: "printer") { workspace.printLabels() }
-                    .help("Print the selected items, or this view, on the label printer (⌘P)")
+                Button("Print", systemImage: "printer") { workspace.printView() }
+                    .help("Print all the items in this view on the label printer (⌘P). "
+                          + "Control-click to print only the selected items.")
+                    .contextMenu {
+                        Button("Print Selected Labels") { workspace.printSelection() }
+                            .disabled(workspace.selection.isEmpty)
+                    }
                 Button("Inspector", systemImage: "sidebar.right") { workspace.toggleInspector() }
                     .help("Show or hide the inspector (⌥⌘I)")
             }

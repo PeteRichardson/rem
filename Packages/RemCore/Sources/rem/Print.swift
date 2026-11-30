@@ -53,32 +53,27 @@ struct PrintCommand: AsyncParsableCommand {
     private func makeLines(_ builder: LabelBuilder) throws -> [ListLine] {
         let session = try Session.open()
         let repo = session.repo
-        let open: ([Item]) -> [LabelNode] = { $0.filter { !$0.isCompleted }.map(LabelNode.init) }
 
         if !ids.isEmpty {
             return builder.lines(forItems: try session.resolve(ids).map(LabelNode.init))
         }
-        if let tag {
-            let name = Tag.normalize(tag)
-            let items = try repo.forest { $0.tagNames.contains(name) }
-            return builder.lines(forSections: [(title: "#\(name)", items: open(items))])
-        }
         if tags {
             let groups = try repo.tagGroups().map { group in
-                (title: group.name.map { "#\($0)" } ?? "Untagged", items: open(group.items))
+                PrintJob.Section(title: group.name.map { "#\($0)" } ?? "Untagged", items: PrintJob.open(group.items))
             }
-            return builder.lines(forSections: groups)
+            return PrintJob.sections(groups).lines(builder)
         }
-        let grid = try repo.grid()
-        let quadrants: [Quadrant]
-        if let quadrant {
+        let filter: ItemFilter
+        if let tag {
+            filter = .tag(Tag.normalize(tag))
+        } else if let quadrant {
             guard let q = Quadrant(argument: quadrant) else {
                 throw ValidationError("'\(quadrant)' is not a quadrant. Use do, plan, delegate or eliminate.")
             }
-            quadrants = [q]
+            filter = .quadrant(q)
         } else {
-            quadrants = [.doFirst, .plan, .delegate, .eliminate]
+            filter = .all
         }
-        return builder.lines(forSections: quadrants.map { (title: $0.heading, items: open(grid[$0] ?? [])) })
+        return try PrintJob.view(filter, repo: repo).lines(builder)
     }
 }

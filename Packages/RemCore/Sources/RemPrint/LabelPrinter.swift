@@ -21,11 +21,33 @@ public enum PrintJob: Sendable, Equatable {
 
     /// The grid, with one section for each quadrant and open items only (as `rem print`).
     public static func grid(_ grid: [Quadrant: [Item]],
-                            quadrants: [Quadrant] = [.doFirst, .plan, .delegate, .eliminate]) -> PrintJob {
-        .sections(quadrants.map { quadrant in
-            Section(title: quadrant.heading,
-                    items: (grid[quadrant] ?? []).filter { !$0.isCompleted }.map(LabelNode.init))
-        })
+                            quadrants: [Quadrant] = Quadrant.allCases) -> PrintJob {
+        .sections(quadrants.map { Section(title: $0.heading, items: open(grid[$0] ?? [])) })
+    }
+
+    /// The open items of a view of the app (as `rem print`, `--tag` and `--quadrant`).
+    /// A tag view prints the tag's items under one heading. A quadrant view prints that
+    /// quadrant. The other views print the grid.
+    public static func view(_ filter: ItemFilter, repo: ItemRepository) throws -> PrintJob {
+        switch filter {
+        case .quadrant(let quadrant):
+            return .grid(try repo.grid(), quadrants: [quadrant])
+        case .tag(let name):
+            return .sections([Section(title: filter.title,
+                                      items: open(try repo.forest { $0.tagNames.contains(name) }))])
+        case .all, .today, .done:
+            return .grid(try repo.grid())
+        }
+    }
+
+    /// The selected items in outline order, each one a heading with its open sub-items.
+    public static func selection(_ items: [Item]) -> PrintJob {
+        .items(items.sortedManually().map(LabelNode.init))
+    }
+
+    /// Open items only, each with its open sub-items.
+    public static func open(_ items: [Item]) -> [LabelNode] {
+        items.filter { !$0.isCompleted }.map(LabelNode.init)
     }
 
     public func lines(_ builder: LabelBuilder = LabelBuilder()) -> [ListLine] {
