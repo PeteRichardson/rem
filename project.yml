@@ -41,4 +41,39 @@ targets:
       - name: Embed rem CLI
         script: '"$SRCROOT/Scripts/embed-cli.sh"'
         basedOnDependencyAnalysis: false
-    scheme: {}
+  RemTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Apps/RemTests]
+    dependencies:
+      - target: Rem
+      - package: RemCore
+        product: RemCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.peterichardson.rem.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Rem.app/Contents/MacOS/Rem
+        BUNDLE_LOADER: $(TEST_HOST)
+schemes:
+  Rem:
+    build:
+      targets:
+        Rem: all
+        RemTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [RemTests]
+      # The host app opens this store, not the user's shared store. In the sandbox, `~` is
+      # the app's container.
+      environmentVariables:
+        REM_STORE: ~/Library/Caches/rem-test-host.store
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

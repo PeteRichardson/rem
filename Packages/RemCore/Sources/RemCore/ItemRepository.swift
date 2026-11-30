@@ -361,12 +361,59 @@ public final class ItemRepository {
             .max { $0.modifiedAt < $1.modifiedAt }
     }
 
+    // MARK: - Settings
+
+    /// How the inspector opens in a new window. The default is `.shown`.
+    public func inspectorStart() throws -> InspectorStart {
+        try setting(.inspectorStart).flatMap(InspectorStart.init(rawValue:)) ?? .shown
+    }
+
+    /// `true` when a new window opens with the inspector shown.
+    public func inspectorShownInNewWindow() throws -> Bool {
+        try inspectorStart().shownInNewWindow(lastShown: inspectorLastShown())
+    }
+
+    /// The inspector state when the user last showed or hid it. `true` before the first change.
+    public func inspectorLastShown() throws -> Bool {
+        try setting(.inspectorLastShown) != "false"
+    }
+
+    public func setInspectorStart(_ start: InspectorStart) throws {
+        try setSetting(.inspectorStart, start.rawValue)
+    }
+
+    /// Records the inspector state after the user shows or hides it, for `.lastState`.
+    public func recordInspector(shown: Bool) throws {
+        try setSetting(.inspectorLastShown, String(shown))
+    }
+
+    private func setSetting(_ key: SettingKey, _ value: String) throws {
+        if let record = try settingRecord(key) {
+            guard record.value != value else { return }
+            record.value = value
+            record.modifiedAt = now()
+        } else {
+            context.insert(Setting(key: key, value: value, modifiedAt: now()))
+        }
+        try context.save()
+    }
+
+    private func setting(_ key: SettingKey) throws -> String? {
+        try settingRecord(key)?.value
+    }
+
+    private func settingRecord(_ key: SettingKey) throws -> Setting? {
+        let raw = key.rawValue
+        return try context.fetch(FetchDescriptor<Setting>(predicate: #Predicate { $0.key == raw }))
+            .max { $0.modifiedAt < $1.modifiedAt }
+    }
+
     // MARK: - CloudKit duplicates
 
     /// Merges rows that CloudKit made twice: tags with the same name (the oldest stays),
     /// items with the same `uuid` (the newest `modifiedAt` stays), and quadrant labels of the
-    /// same quadrant (the newest stays, and gets the texts that only the others have).
-    /// Returns the number removed.
+    /// same quadrant (the newest stays, and gets the texts that only the others have), and
+    /// settings with the same key (the newest stays). Returns the number removed.
     @discardableResult
     public func mergeDuplicates() throws -> Int {
         var removed = 0
@@ -405,6 +452,14 @@ public final class ItemRepository {
             let keeper = ordered[0]
             for duplicate in ordered.dropFirst() {
                 for text in QuadrantText.allCases where keeper[text] == nil { keeper[text] = duplicate[text] }
+                context.delete(duplicate)
+                removed += 1
+            }
+        }
+
+        let settingsByKey = Dictionary(grouping: try context.fetch(FetchDescriptor<Setting>()), by: \.key)
+        for (_, settings) in settingsByKey where settings.count > 1 {
+            for duplicate in settings.sorted(by: { $0.modifiedAt > $1.modifiedAt }).dropFirst() {
                 context.delete(duplicate)
                 removed += 1
             }

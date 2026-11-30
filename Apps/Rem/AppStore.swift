@@ -28,6 +28,10 @@ final class AppStore {
     /// The user's quadrant texts. Read again on each reload, so a change in the CLI or on
     /// another device shows here.
     private(set) var names = QuadrantNames()
+    /// How the inspector opens in a new window. Read again on each reload, as `names` is.
+    private(set) var inspectorStart = InspectorStart.shown
+    /// No view shows this, so a change does not need to redraw anything.
+    @ObservationIgnored private var inspectorLastShown = true
 
     /// The window's undo manager. The context records its changes there.
     var undoManager: UndoManager? {
@@ -69,7 +73,7 @@ final class AppStore {
         repo = ItemRepository(context: context)
         if let openError { message = AppMessage(title: "Cannot Open the Store", text: openError) }
         _ = try? repo.mergeDuplicates()
-        refreshNames()
+        refreshSettings()
         startObserving()
     }
 
@@ -109,13 +113,16 @@ final class AppStore {
         context.undoManager = undoManager
         repo = ItemRepository(context: context)
         _ = try? repo.mergeDuplicates()
-        refreshNames()
+        refreshSettings()
     }
 
-    private func refreshNames() {
+    private func refreshSettings() {
         // Set only on a change: each reload would otherwise redraw every view that shows a name.
         let new = (try? repo.quadrantNames()) ?? QuadrantNames()
         if new != names { names = new }
+        let start = (try? repo.inspectorStart()) ?? .shown
+        if start != inspectorStart { inspectorStart = start }
+        inspectorLastShown = (try? repo.inspectorLastShown()) ?? true
     }
 
     // MARK: - Quadrant names
@@ -129,17 +136,44 @@ final class AppStore {
         settingsChange { try $0.resetQuadrantText(quadrant, text) }
     }
 
-    /// A settings change is not on the window's undo stack: the user cannot see it there.
-    private func settingsChange(_ body: (ItemRepository) throws -> Void) {
+    // MARK: - Inspector
+
+    func setInspectorStart(_ start: InspectorStart) {
+        settingsChange("Cannot Change the Setting") { try $0.setInspectorStart(start) }
+    }
+
+    /// `true` when a new window opens with the inspector shown. From the cached values: a
+    /// window can be made on each reload (`ContentView.init`), so this does not read the store.
+    var inspectorShownInNewWindow: Bool {
+        inspectorStart.shownInNewWindow(lastShown: inspectorLastShown)
+    }
+
+    /// Records the inspector state after the user shows or hides it. The user did not ask for
+    /// this write, so a failure shows no alert: the next window then uses the old state.
+    func recordInspector(shown: Bool) {
+        inspectorLastShown = shown
+        withoutUndo { try? repo.recordInspector(shown: shown) }
+    }
+
+    /// A settings change shows an alert on an error, and is not on the window's undo stack.
+    private func settingsChange(_ errorTitle: String = "Cannot Change the Quadrant",
+                                _ body: (ItemRepository) throws -> Void) {
+        withoutUndo {
+            do {
+                try body(repo)
+            } catch {
+                message = AppMessage(title: errorTitle, text: error.localizedDescription)
+            }
+        }
+        refreshSettings()
+    }
+
+    /// The user cannot see a settings change on the undo stack, so it is not put there.
+    private func withoutUndo(_ body: () -> Void) {
         let undo = context.undoManager
         context.undoManager = nil
         defer { context.undoManager = undo }
-        do {
-            try body(repo)
-        } catch {
-            message = AppMessage(title: "Cannot Change the Quadrant", text: error.localizedDescription)
-        }
-        refreshNames()
+        body()
     }
 
     private func scheduleReload() {

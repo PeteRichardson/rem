@@ -24,7 +24,8 @@ and tags. `rem` is the command-line tool. It keeps the short forms of
 
 ```sh
 make                 # build and sign
-make test            # run the tests
+make test            # run the package tests
+make test-app        # run the Mac app tests (the host app uses a test store)
 make install         # link rem into ~/.local/bin
 ```
 
@@ -62,8 +63,9 @@ sub-items, and an inspector. Drag a row onto another row to make it a sub-item, 
 Shift-Tab. A menu bar item gives quick add and the open DO items. The app syncs with iCloud.
 
 The CLI is in the app at `Rem.app/Contents/Helpers/rem`. A change from the CLI shows in the open
-app at once. Settings has the quadrant names, the label printer address and the command that installs the CLI.
-The quadrant names sync to all devices and to the CLI.
+app at once. Settings has the quadrant names, how the inspector opens in a new window (hidden,
+shown, or as last time), the label printer address and the command that installs the CLI.
+The quadrant names and the inspector setting sync to all devices. The CLI also reads the quadrant names.
 
 To try the app on a test store, start it with `REM_STORE` set. The app is sandboxed, so the file
 must be in the App Group container:
