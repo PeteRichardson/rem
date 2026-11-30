@@ -16,13 +16,15 @@ struct ContentView: View {
         @Bindable var store = store
         NavigationSplitView {
             SidebarView()
-                .navigationSplitViewColumnWidth(min: 180, ideal: 210)
+                .navigationSplitViewColumnWidth(min: Layout.sidebarMin, ideal: 210)
         } detail: {
             OutlineView()
-                .inspector(isPresented: $workspace.showInspector) {
-                    InspectorView()
-                        .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
-                }
+                .frame(minWidth: Layout.outlineMin)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { workspace.outlineWidth = $0 }
+        }
+        .inspector(isPresented: $workspace.showInspector) {
+            InspectorView()
+                .inspectorColumnWidth(min: Layout.inspectorMin, ideal: Layout.inspectorIdeal, max: 420)
         }
         .toolbar {
             ToolbarItemGroup {
@@ -33,10 +35,11 @@ struct ContentView: View {
                     .disabled(workspace.selectedItem == nil)
                 Button("Print", systemImage: "printer") { workspace.printLabels() }
                     .help("Print the selected items, or this view, on the label printer (⌘P)")
-                Button("Inspector", systemImage: "sidebar.right") { workspace.showInspector.toggle() }
+                Button("Inspector", systemImage: "sidebar.right") { workspace.toggleInspector() }
                     .help("Show or hide the inspector (⌥⌘I)")
             }
         }
+        .background(WindowReader { workspace.window = $0 })
         .environment(workspace)
         .focusedSceneValue(workspace)
         .onAppear { store.undoManager = undoManager }
@@ -196,6 +199,27 @@ struct OutlineNode: View {
 
 // MARK: - Helpers
 
+/// Gives the window that holds this view.
+struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView { Reader(found: found) }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    final class Reader: NSView {
+        let found: (NSWindow) -> Void
+        init(found: @escaping (NSWindow) -> Void) {
+            self.found = found
+            super.init(frame: .zero)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { found(window) }
+        }
+    }
+}
+
 extension ItemFilter {
     var subtitle: String {
         switch self {
@@ -223,4 +247,13 @@ extension Array where Element: Hashable {
         var seen = Set<Element>()
         return filter { seen.insert($0).inserted }
     }
+}
+
+/// Column widths. The window is never narrower than the three minimums together.
+enum Layout {
+    static let sidebarMin: CGFloat = 180
+    static let outlineMin: CGFloat = 220
+    static let inspectorMin: CGFloat = 260
+    static let inspectorIdeal: CGFloat = 300
+    static let windowMin = sidebarMin + outlineMin + inspectorMin
 }

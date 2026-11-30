@@ -15,7 +15,7 @@ struct RemApp: App {
     var body: some Scene {
         Window("Rem", id: Self.mainWindow) {
             ContentView(store: store)
-                .frame(minWidth: 700, minHeight: 400)
+                .frame(minHeight: 400)
         }
         .environment(store)
         .modelContext(store.context)
@@ -77,7 +77,7 @@ struct RemCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(none)
             Divider()
-            Button("Show Inspector") { workspace?.showInspector.toggle() }
+            Button("Show Inspector") { workspace?.toggleInspector() }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(workspace == nil)
         }

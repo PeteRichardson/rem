@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import RemCore
@@ -19,6 +20,10 @@ final class Workspace {
     /// The item made last with New Item. Return in its title makes the next one.
     var newItemID: UUID?
     var showInspector = true
+    /// The width of the outline column now.
+    @ObservationIgnored var outlineWidth: CGFloat = 0
+    /// The main window. Set by `WindowReader`.
+    @ObservationIgnored weak var window: NSWindow?
     /// An item to complete that has open sub-items: the window asks first.
     var confirmComplete: Item?
 
@@ -39,6 +44,19 @@ final class Workspace {
     /// The selected item, when exactly one is selected.
     var selectedItem: Item? {
         selection.count == 1 ? selectedItems.first : nil
+    }
+
+    // MARK: - Inspector
+
+    /// Shows or hides the inspector. When the outline does not have the width for the inspector,
+    /// the window first gets wider by the missing width. Without this, the split view collapses
+    /// the sidebar for a moment while the inspector opens, and the full window jumps.
+    func toggleInspector() {
+        if !showInspector, let window {
+            let missing = Layout.inspectorIdeal + Layout.outlineMin - outlineWidth
+            if missing > 0 { window.widen(by: ceil(missing)) }
+        }
+        showInspector.toggle()
     }
 
     // MARK: - New items
@@ -208,5 +226,18 @@ final class Workspace {
                 store.message = AppMessage(title: "Cannot Print", text: error.localizedDescription)
             }
         }
+    }
+}
+
+extension NSWindow {
+    /// Makes the window wider. The left edge stays, unless the screen does not have the space.
+    func widen(by amount: CGFloat) {
+        var frame = self.frame
+        frame.size.width += amount
+        if let visible = screen?.visibleFrame {
+            frame.size.width = min(frame.width, visible.width)
+            if frame.maxX > visible.maxX { frame.origin.x = max(visible.minX, visible.maxX - frame.width) }
+        }
+        setFrame(frame, display: true)
     }
 }
