@@ -11,10 +11,13 @@ public enum PrintJob: Sendable, Equatable {
 
     public struct Section: Sendable, Equatable {
         public var title: String
+        /// The quadrant of a grid section. `nil` for a tag.
+        public var quadrant: Quadrant?
         public var items: [LabelNode]
 
-        public init(title: String, items: [LabelNode]) {
+        public init(title: String, quadrant: Quadrant? = nil, items: [LabelNode]) {
             self.title = title
+            self.quadrant = quadrant
             self.items = items
         }
     }
@@ -24,7 +27,7 @@ public enum PrintJob: Sendable, Equatable {
     public static func grid(_ grid: [Quadrant: [Item]],
                             quadrants: [Quadrant] = Quadrant.allCases,
                             names: QuadrantNames) -> PrintJob {
-        .sections(quadrants.map { Section(title: names.heading($0), items: open(grid[$0] ?? [])) })
+        .sections(quadrants.map { Section(title: names.heading($0), quadrant: $0, items: open(grid[$0] ?? [])) })
     }
 
     /// The open items of a view of the app (as `rem print`, `--tag` and `--quadrant`).
@@ -51,14 +54,6 @@ public enum PrintJob: Sendable, Equatable {
     /// Open items only, each with its open sub-items.
     public static func open(_ items: [Item]) -> [LabelNode] {
         items.filter { !$0.isCompleted }.map(LabelNode.init)
-    }
-
-    /// The outline of the label, with no text format (for the desktop widget).
-    public var rows: [OutlineRow] {
-        switch self {
-        case .items(let nodes): LabelBuilder.rows(forItems: nodes)
-        case .sections(let sections): LabelBuilder.rows(forSections: sections.map { ($0.title, $0.items) })
-        }
     }
 
     public func lines(_ builder: LabelBuilder = LabelBuilder()) -> [ListLine] {

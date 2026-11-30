@@ -17,8 +17,16 @@ struct RemLinkTests {
         #expect(RemLink(url: URL(string: "rem://open")!) == .app)
     }
 
+    @Test func newItemLinks() {
+        #expect(RemLink.newItem(nil).url.absoluteString == "rem://new")
+        #expect(RemLink.newItem(.plan).url.absoluteString == "rem://new?quadrant=plan")
+        #expect(RemLink(url: URL(string: "rem://new")!) == .newItem(nil))
+        #expect(RemLink(url: URL(string: "rem://new?quadrant=plan")!) == .newItem(.plan))
+        #expect(RemLink(url: URL(string: "rem://new?quadrant=do")!) == .newItem(.doFirst))
+    }
+
     @Test func otherURLsAreNotLinks() {
-        for text in ["https://item/6F9619FF-8B86-D011-B42D-00C04FC964FF", "rem://item/nope", "rem://item", "rem://other"] {
+        for text in ["rem://new?quadrant=soon", "https://item/6F9619FF-8B86-D011-B42D-00C04FC964FF", "rem://item/nope", "rem://item", "rem://other"] {
             #expect(RemLink(url: URL(string: text)!) == nil, "\(text)")
         }
     }

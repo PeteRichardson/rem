@@ -60,6 +60,15 @@ public enum Rank: Int, CaseIterable, Codable, Sendable, Comparable {
     case low = 2
 
     public static func < (lhs: Rank, rhs: Rank) -> Bool { lhs.rawValue < rhs.rawValue }
+
+    /// "high", "normal" or "low", as the CLI shows it.
+    public var title: String { "\(self)" }
+
+    /// "H", "N" or "L", for a small button.
+    public var letter: String { title.prefix(1).uppercased() }
+
+    /// The next rank up or down, or nil when there is none.
+    public func stepped(up: Bool) -> Rank? { Rank(rawValue: rawValue + (up ? -1 : 1)) }
 }
 
 /// `t`'s ten priority levels (ported from `t/Sources/t/Priority.swift`).

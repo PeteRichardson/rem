@@ -29,4 +29,13 @@ public enum WidgetFontSize: String, CaseIterable, Sendable {
         case .large: tall ? 14 : 5
         }
     }
+
+    /// Approximately the item rows that fit in one cell of the quadrant widget.
+    public var quadrantLines: Int {
+        switch self {
+        case .small: 7
+        case .medium: 6
+        case .large: 5
+        }
+    }
 }

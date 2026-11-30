@@ -55,7 +55,7 @@ struct PrintJobTests {
         var names = QuadrantNames()
         try names.set("Now", .doFirst, .heading)
         let job = PrintJob.grid([:], quadrants: [.doFirst, .plan], names: names)
-        #expect(job == .sections([.init(title: "Now", items: []),
-                                  .init(title: "NOT URGENT/IMPORTANT", items: [])]))
+        #expect(job == .sections([.init(title: "Now", quadrant: .doFirst, items: []),
+                                  .init(title: "NOT URGENT/IMPORTANT", quadrant: .plan, items: [])]))
     }
 }

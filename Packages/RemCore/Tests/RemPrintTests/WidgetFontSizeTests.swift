@@ -33,6 +33,8 @@ struct WidgetFontSizeTests {
             #expect(lines == lines.sorted(by: >))
         }
         #expect(WidgetFontSize.medium.lines(tall: true) < WidgetFontSize.small.lines(tall: true))
+        let cells = WidgetFontSize.allCases.map(\.quadrantLines)
+        #expect(cells == cells.sorted(by: >))
         for size in WidgetFontSize.allCases {
             #expect(size.lines(tall: false) < size.lines(tall: true))
         }
