@@ -49,9 +49,12 @@ struct RemCommands: Commands {
                 .disabled(workspace?.selectedItem == nil)
         }
         CommandGroup(replacing: .printItem) {
-            Button("Print Labels") { workspace?.printLabels() }
+            Button("Print Labels") { workspace?.printView() }
                 .keyboardShortcut("p")
                 .disabled(workspace == nil)
+            Button("Print Selected Labels") { workspace?.printSelection() }
+                .keyboardShortcut("p", modifiers: [.command, .control])
+                .disabled(workspace?.selection.isEmpty ?? true)
         }
         CommandMenu("Item") {
             let one = workspace?.selectedItem == nil
