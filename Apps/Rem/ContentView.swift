@@ -71,6 +71,7 @@ struct ContentView: View {
 // MARK: - Sidebar
 
 struct SidebarView: View {
+    @Environment(AppStore.self) private var store
     @Environment(Workspace.self) private var workspace
     @Query private var items: [Item]
     @Query(sort: \Tag.name) private var tags: [Tag]
@@ -100,7 +101,7 @@ struct SidebarView: View {
 
     private func row(_ filter: ItemFilter, _ symbol: String, badge: Bool = true) -> some View {
         let open = badge ? filter.roots(items).filter { !$0.isCompleted }.count : 0
-        return Label(filter.title, systemImage: symbol)
+        return Label(filter.title(store.names), systemImage: symbol)
             .badge(open)
             .tag(filter)
     }
@@ -137,8 +138,8 @@ struct OutlineView: View {
                 }
             }
         }
-        .navigationTitle(filter.title)
-        .navigationSubtitle(filter.subtitle)
+        .navigationTitle(filter.title(store.names))
+        .navigationSubtitle(filter.subtitle(store.names))
     }
 }
 
@@ -221,9 +222,9 @@ struct WindowReader: NSViewRepresentable {
 }
 
 extension ItemFilter {
-    var subtitle: String {
+    func subtitle(_ names: QuadrantNames) -> String {
         switch self {
-        case .quadrant(let quadrant): quadrant.action
+        case .quadrant(let quadrant): names.action(quadrant)
         case .today: "Due today or before"
         default: ""
         }

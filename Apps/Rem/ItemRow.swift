@@ -120,17 +120,18 @@ struct ItemRow: View {
 
 /// The quadrant title and the `t` digit, in the quadrant color.
 struct QuadrantBadge: View {
+    @Environment(AppStore.self) private var store
     let item: Item
 
     var body: some View {
         let color = item.quadrant.color
-        Text("\(item.quadrant.title) \(item.tPriority.rawValue)")
+        Text("\(store.names.title(item.quadrant)) \(item.tPriority.rawValue)")
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .foregroundStyle(color)
             .background(color.opacity(0.15), in: Capsule())
-            .help("\(item.quadrant.heading), \(item.tPriority.name)")
+            .help("\(store.names.heading(item.quadrant)), \(item.tPriority.name)")
     }
 }
 

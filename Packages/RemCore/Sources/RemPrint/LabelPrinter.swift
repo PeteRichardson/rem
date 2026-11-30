@@ -20,10 +20,12 @@ public enum PrintJob: Sendable, Equatable {
     }
 
     /// The grid, with one section for each quadrant and open items only (as `rem print`).
+    /// The section titles are the headings from `names`.
     public static func grid(_ grid: [Quadrant: [Item]],
-                            quadrants: [Quadrant] = [.doFirst, .plan, .delegate, .eliminate]) -> PrintJob {
+                            quadrants: [Quadrant] = [.doFirst, .plan, .delegate, .eliminate],
+                            names: QuadrantNames) -> PrintJob {
         .sections(quadrants.map { quadrant in
-            Section(title: quadrant.heading,
+            Section(title: names.heading(quadrant),
                     items: (grid[quadrant] ?? []).filter { !$0.isCompleted }.map(LabelNode.init))
         })
     }

@@ -34,11 +34,14 @@ public struct ConsoleGrid {
     public var columns: Int
     /// ANSI 256 colors, as in `t`.
     public var color: Bool
+    /// The box headings come from here.
+    public var names: QuadrantNames
 
-    public init(quadrants: [Quadrant: [Row]], columns: Int, color: Bool) {
+    public init(quadrants: [Quadrant: [Row]], columns: Int, color: Bool, names: QuadrantNames) {
         self.quadrants = quadrants
         self.columns = columns
         self.color = color
+        self.names = names
     }
 
     public func render() -> [String] {
@@ -50,7 +53,7 @@ public struct ConsoleGrid {
         let fixed = 3 + idWidth + 3
         func natural(_ rows: [Row], _ titles: [Quadrant]) -> Int {
             let longestTitle = rows.map(\.indentedTitle.count).max() ?? 0
-            let longestHeading = titles.map { $0.heading.count + 3 }.max() ?? 0
+            let longestHeading = titles.map { names.heading($0).count + 3 }.max() ?? 0
             return max(fixed + longestTitle, longestHeading, fixed + 8)
         }
         var leftWidth = natural(left, [.doFirst, .delegate])
@@ -83,7 +86,7 @@ public struct ConsoleGrid {
             let text = "─ " + (color ? "\u{1B}[1m\(title)\u{1B}[m" : title) + " "
             return text + String(repeating: "─", count: max(0, width + 2 - title.count - 3))
         }
-        return start + segment(leftQuadrant.heading, leftWidth) + middle + segment(rightQuadrant.heading, rightWidth) + end
+        return start + segment(names.heading(leftQuadrant), leftWidth) + middle + segment(names.heading(rightQuadrant), rightWidth) + end
     }
 
     private func body(_ left: [Row], _ right: [Row], _ leftWidth: Int, _ rightWidth: Int, _ idWidth: Int) -> [String] {

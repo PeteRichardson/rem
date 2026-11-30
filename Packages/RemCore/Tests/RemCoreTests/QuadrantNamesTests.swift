@@ -1,0 +1,70 @@
+import Testing
+@testable import RemCore
+
+struct QuadrantNamesTests {
+    @Test func defaultsAreTheMatrixNames() {
+        let names = QuadrantNames()
+        #expect(names.title(.doFirst) == "DO")
+        #expect(names.title(.eliminate) == "ELIMINATE")
+        #expect(names.heading(.plan) == "NOT URGENT/IMPORTANT")
+        #expect(names.action(.delegate) == "Delegate it.")
+    }
+
+    @Test func customTextReplacesTheDefault() {
+        var names = QuadrantNames()
+        names[.doFirst, .title] = "NOW"
+        names[.plan, .heading] = "LATER"
+        names[.eliminate, .action] = "Forget it."
+        #expect(names.title(.doFirst) == "NOW")
+        #expect(names.heading(.plan) == "LATER")
+        #expect(names.action(.eliminate) == "Forget it.")
+        #expect(names.title(.plan) == "PLAN")
+        #expect(names.isCustom(.doFirst, .title))
+        #expect(!names.isCustom(.plan, .title))
+    }
+
+    @Test func argumentAcceptsRawValueDefaultTitleAndCustomTitle() {
+        var names = QuadrantNames()
+        names[.doFirst, .title] = "Now"
+        #expect(names.quadrant(argument: "do") == .doFirst)
+        #expect(names.quadrant(argument: "DO") == .doFirst)
+        #expect(names.quadrant(argument: "now") == .doFirst)
+        #expect(names.quadrant(argument: "Delegate") == .delegate)
+        #expect(names.quadrant(argument: "nope") == nil)
+    }
+
+    @Test func setTrimsTheText() throws {
+        var names = QuadrantNames()
+        try names.set("  Now ", .doFirst, .title)
+        #expect(names.title(.doFirst) == "Now")
+    }
+
+    @Test(arguments: [QuadrantText.title, .heading, .action])
+    func setRejectsEmptyText(_ text: QuadrantText) {
+        var names = QuadrantNames()
+        #expect(throws: RemError.self) { try names.set("   ", .plan, text) }
+        #expect(!names.isCustom(.plan, text))
+    }
+
+    @Test(arguments: ["plan", "PLAN", "Later"])
+    func setRejectsATitleThatAnotherQuadrantUses(_ title: String) throws {
+        var names = QuadrantNames()
+        try names.set("Later", .plan, .title)
+        #expect(throws: RemError.self) { try names.set(title, .doFirst, .title) }
+        #expect(names.title(.doFirst) == "DO")
+    }
+
+    @Test func aQuadrantCanUseItsOwnDefaultTitleAgain() throws {
+        var names = QuadrantNames()
+        try names.set("Now", .doFirst, .title)
+        try names.set("do", .doFirst, .title)
+        #expect(names.title(.doFirst) == "do")
+    }
+
+    @Test func headingsAndActionsCanBeTheSame() throws {
+        var names = QuadrantNames()
+        try names.set("Soon", .doFirst, .heading)
+        try names.set("Soon", .plan, .heading)
+        #expect(names.heading(.plan) == "Soon")
+    }
+}

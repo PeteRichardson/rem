@@ -206,13 +206,13 @@ final class Workspace {
         } else {
             switch currentFilter {
             case .quadrant(let quadrant):
-                job = .grid((try? repo.grid()) ?? [:], quadrants: [quadrant])
+                job = .grid((try? repo.grid()) ?? [:], quadrants: [quadrant], names: store.names)
             case .tag(let name):
                 let items = (try? repo.forest { $0.tagNames.contains(name) }) ?? []
                 job = .sections([.init(title: "#\(name)",
                                        items: items.filter { !$0.isCompleted }.map(LabelNode.init))])
             default:
-                job = .grid((try? repo.grid()) ?? [:])
+                job = .grid((try? repo.grid()) ?? [:], names: store.names)
             }
         }
         let printer = PrinterSettings.resolve()

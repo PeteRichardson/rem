@@ -310,10 +310,61 @@ public final class ItemRepository {
         return tag
     }
 
+    // MARK: - Quadrant names
+
+    /// The user's quadrant texts, with the defaults for the texts that the user did not set.
+    public func quadrantNames() throws -> QuadrantNames {
+        var names = QuadrantNames()
+        for label in try quadrantLabels().sorted(by: { $0.modifiedAt < $1.modifiedAt }) {
+            guard let quadrant = label.quadrant else { continue }
+            for text in QuadrantText.allCases {
+                if let value = label[text] { names[quadrant, text] = value }
+            }
+        }
+        return names
+    }
+
+    /// Sets one text of a quadrant. Throws for an empty text or a title in use (`QuadrantNames.set`).
+    public func setQuadrantText(_ value: String, _ quadrant: Quadrant, _ text: QuadrantText) throws {
+        var names = try quadrantNames()
+        try names.set(value, quadrant, text)
+        let label = try quadrantLabel(quadrant) ?? {
+            let label = QuadrantLabel(quadrant: quadrant, modifiedAt: now())
+            context.insert(label)
+            return label
+        }()
+        label[text] = names[quadrant, text]
+        label.modifiedAt = now()
+        try context.save()
+    }
+
+    /// Resets one text of a quadrant to the default, or all three texts when `text` is `nil`.
+    public func resetQuadrantText(_ quadrant: Quadrant, _ text: QuadrantText? = nil) throws {
+        guard let label = try quadrantLabel(quadrant) else { return }
+        for reset in text.map({ [$0] }) ?? QuadrantText.allCases { label[reset] = nil }
+        if QuadrantText.allCases.allSatisfy({ label[$0] == nil }) {
+            context.delete(label)
+        } else {
+            label.modifiedAt = now()
+        }
+        try context.save()
+    }
+
+    private func quadrantLabels() throws -> [QuadrantLabel] {
+        try context.fetch(FetchDescriptor<QuadrantLabel>())
+    }
+
+    private func quadrantLabel(_ quadrant: Quadrant) throws -> QuadrantLabel? {
+        try quadrantLabels().filter { $0.quadrantValue == quadrant.rawValue }
+            .max { $0.modifiedAt < $1.modifiedAt }
+    }
+
     // MARK: - CloudKit duplicates
 
-    /// Merges rows that CloudKit made twice: tags with the same name (the oldest stays) and
-    /// items with the same `uuid` (the newest `modifiedAt` stays). Returns the number removed.
+    /// Merges rows that CloudKit made twice: tags with the same name (the oldest stays),
+    /// items with the same `uuid` (the newest `modifiedAt` stays), and quadrant labels of the
+    /// same quadrant (the newest stays, and gets the texts that only the others have).
+    /// Returns the number removed.
     @discardableResult
     public func mergeDuplicates() throws -> Int {
         var removed = 0
@@ -341,6 +392,17 @@ public final class ItemRepository {
                     keeper.tags = (keeper.tags ?? []) + [tag]
                 }
                 duplicate.children = []
+                context.delete(duplicate)
+                removed += 1
+            }
+        }
+
+        let labelsByQuadrant = Dictionary(grouping: try quadrantLabels(), by: \.quadrantValue)
+        for (_, labels) in labelsByQuadrant where labels.count > 1 {
+            let ordered = labels.sorted { $0.modifiedAt > $1.modifiedAt }
+            let keeper = ordered[0]
+            for duplicate in ordered.dropFirst() {
+                for text in QuadrantText.allCases where keeper[text] == nil { keeper[text] = duplicate[text] }
                 context.delete(duplicate)
                 removed += 1
             }

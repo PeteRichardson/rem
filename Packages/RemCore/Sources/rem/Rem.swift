@@ -23,12 +23,14 @@ struct Rem: AsyncParsableCommand {
           rem d 9d2                        delete
           rem m uni a28                    change priority
 
+        Quadrant names: `rem config quadrant` changes them on all devices.
+
         Store: $\(StoreLocation.overrideVariable), else the shared Rem store.
         """,
         version: "0.1.0",
         subcommands: [Grid.self, List.self, Add.self, Edit.self, Move.self, Prio.self, TagCommand.self,
                       Tags.self, Done.self, Undone.self, Delete.self, PrintCommand.self, Import.self,
-                      Install.self],
+                      Config.self, Install.self],
         defaultSubcommand: Grid.self
     )
 

@@ -21,7 +21,7 @@ struct Import: AsyncParsableCommand {
         let session = try Session.open()
         let report = try session.repo.importReminders(reminders, listAsTag: listAsTag, dryRun: dryRun)
         for (title, priority) in report.added {
-            print("\(dryRun ? "Will add" : "Added") \(priority.rawValue) \(priority.quadrant.title.padding(toLength: 9, withPad: " ", startingAt: 0)) \(title)")
+            print("\(dryRun ? "Will add" : "Added") \(priority.rawValue) \(session.names.title(priority.quadrant).padding(toLength: 9, withPad: " ", startingAt: 0)) \(title)")
         }
         print("\(report.added.count) \(dryRun ? "to add" : "added"), \(report.skipped) imported before, \(report.empty) with no title.")
     }

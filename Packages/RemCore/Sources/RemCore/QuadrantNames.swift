@@ -1,0 +1,78 @@
+import Foundation
+
+/// One of the three texts that each quadrant shows.
+public enum QuadrantText: String, CaseIterable, Sendable {
+    /// "DO": the sidebar, the outline and the CLI argument.
+    case title
+    /// "URGENT/IMPORTANT": the console grid boxes and the printed sections.
+    case heading
+    /// "Do it at once, and do it yourself.": the outline header.
+    case action
+}
+
+/// The texts that the user shows for the quadrants. Each text that the user did not set is
+/// the default (`Quadrant.defaultTitle`, ...). Every client gets these from
+/// `ItemRepository.quadrantNames()`, so that a change shows on all devices and in the CLI.
+public struct QuadrantNames: Equatable, Sendable {
+    private var custom: [Quadrant: [QuadrantText: String]] = [:]
+
+    public init() {}
+
+    /// The user's text, or `nil` for the default. Setting `nil` resets to the default.
+    public subscript(quadrant: Quadrant, text: QuadrantText) -> String? {
+        get { custom[quadrant]?[text] }
+        set { custom[quadrant, default: [:]][text] = newValue }
+    }
+
+    /// Sets the user's text, trimmed. Throws for an empty text, and for a title that
+    /// another quadrant uses (its raw value, its title or its default title): the CLI
+    /// argument parser must find exactly one quadrant for each name.
+    public mutating func set(_ value: String, _ quadrant: Quadrant, _ text: QuadrantText) throws {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw RemError.invalidArgument("The \(text.rawValue) of a quadrant must not be empty. To use the default, reset it.")
+        }
+        if text == .title {
+            let lower = trimmed.lowercased()
+            for other in Quadrant.allCases where other != quadrant {
+                if [other.rawValue, title(other).lowercased(), other.defaultTitle.lowercased()].contains(lower) {
+                    throw RemError.invalidArgument("The \(title(other)) quadrant (\(other.rawValue)) uses the name '\(trimmed)'.")
+                }
+            }
+        }
+        self[quadrant, text] = trimmed
+    }
+
+    public func isCustom(_ quadrant: Quadrant, _ text: QuadrantText) -> Bool {
+        self[quadrant, text] != nil
+    }
+
+    /// The text to show: the user's text, else the default.
+    public func text(_ quadrant: Quadrant, _ text: QuadrantText) -> String {
+        self[quadrant, text] ?? quadrant.defaultText(text)
+    }
+
+    public func title(_ quadrant: Quadrant) -> String { text(quadrant, .title) }
+    public func heading(_ quadrant: Quadrant) -> String { text(quadrant, .heading) }
+    public func action(_ quadrant: Quadrant) -> String { text(quadrant, .action) }
+
+    /// Accepts the raw value ("do"), the user's title, or the default title, case-insensitive.
+    /// The default title stays valid after a change, so that scripts do not break.
+    public func quadrant(argument: String) -> Quadrant? {
+        // In this order: titles that collide can still come from two devices at one time.
+        let lower = argument.lowercased()
+        return Quadrant.allCases.first { $0.rawValue == lower }
+            ?? Quadrant.allCases.first { title($0).lowercased() == lower }
+            ?? Quadrant.allCases.first { $0.defaultTitle.lowercased() == lower }
+    }
+}
+
+public extension Quadrant {
+    func defaultText(_ text: QuadrantText) -> String {
+        switch text {
+        case .title: defaultTitle
+        case .heading: defaultHeading
+        case .action: defaultAction
+        }
+    }
+}

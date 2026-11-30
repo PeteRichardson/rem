@@ -69,16 +69,7 @@ struct PrintCommand: AsyncParsableCommand {
             }
             return builder.lines(forSections: groups)
         }
-        let grid = try repo.grid()
-        let quadrants: [Quadrant]
-        if let quadrant {
-            guard let q = Quadrant(argument: quadrant) else {
-                throw ValidationError("'\(quadrant)' is not a quadrant. Use do, plan, delegate or eliminate.")
-            }
-            quadrants = [q]
-        } else {
-            quadrants = [.doFirst, .plan, .delegate, .eliminate]
-        }
-        return builder.lines(forSections: quadrants.map { (title: $0.heading, items: open(grid[$0] ?? [])) })
+        let quadrants = try quadrant.map { [try session.quadrant($0)] } ?? Quadrant.allCases
+        return PrintJob.grid(try repo.grid(), quadrants: quadrants, names: session.names).lines(builder)
     }
 }

@@ -15,6 +15,8 @@ struct Session {
     let container: ModelContainer
     let repo: ItemRepository
     let ids: [UUID: String]
+    /// The user's quadrant names, from the store.
+    let names: QuadrantNames
 
     static func open() throws -> Session {
         let container: ModelContainer
@@ -25,15 +27,25 @@ struct Session {
         }
         let repo = ItemRepository(container: container)
         try repo.mergeDuplicates()
-        return Session(container: container, repo: repo, ids: try repo.shortIDs())
+        return Session(container: container, repo: repo, ids: try repo.shortIDs(), names: try repo.quadrantNames())
     }
 
-    /// A new session on the same store, with short IDs for the changed data.
+    /// A new session on the same store, with short IDs for the changed data. Item changes
+    /// do not change the quadrant names, so they stay.
     func refreshed() throws -> Session {
-        Session(container: container, repo: repo, ids: try repo.shortIDs())
+        Session(container: container, repo: repo, ids: try repo.shortIDs(), names: names)
     }
 
     func id(_ item: Item) -> String { ids[item.uuid] ?? item.hexID }
+
+    /// A quadrant argument: the raw value, the user's title or the default title.
+    func quadrant(_ text: String) throws -> Quadrant {
+        guard let quadrant = names.quadrant(argument: text) else {
+            let choices = Quadrant.allCases.map { "\($0.rawValue) (\(names.title($0)))" }.joined(separator: ", ")
+            throw ValidationError("'\(text)' is not a quadrant. Use \(choices).")
+        }
+        return quadrant
+    }
 
     func resolve(_ ids: [String]) throws -> [Item] {
         do {

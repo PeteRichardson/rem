@@ -18,7 +18,7 @@ struct MenuBarView: View {
                 .focused($focused)
                 .onSubmit(add)
 
-            Text("DO").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text(store.names.title(.doFirst)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             if doItems.isEmpty {
                 Text("Nothing urgent and important.").foregroundStyle(.secondary)
             } else {

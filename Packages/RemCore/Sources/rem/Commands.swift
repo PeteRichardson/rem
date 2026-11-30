@@ -19,7 +19,8 @@ struct Grid: ParsableCommand {
                 ConsoleGrid.Row.tree($0, children: session.repo.visibleChildren, id: session.id)
             }
         }
-        let lines = ConsoleGrid(quadrants: rows, columns: Terminal.columns, color: Terminal.useColor).render()
+        let lines = ConsoleGrid(quadrants: rows, columns: Terminal.columns, color: Terminal.useColor,
+                                names: session.names).render()
         print(lines.joined(separator: "\n"))
     }
 }
@@ -40,12 +41,7 @@ struct List: ParsableCommand {
         let base = done ? try repo.allItems() : try repo.visibleItems()
         let baseSet = Set(base.map(\.persistentModelID))
 
-        let quadrantFilter = try quadrant.map { text -> Quadrant in
-            guard let q = Quadrant(argument: text) else {
-                throw ValidationError("'\(text)' is not a quadrant. Use do, plan, delegate or eliminate.")
-            }
-            return q
-        }
+        let quadrantFilter = try quadrant.map(session.quadrant)
         let tagFilter = tag.map(Tag.normalize)
         let dueFilter = try due.map(Self.dueFilter)
         let filtered = tagFilter != nil || quadrantFilter != nil || dueFilter != nil
