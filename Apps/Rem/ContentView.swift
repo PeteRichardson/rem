@@ -94,7 +94,9 @@ struct SidebarView: View {
             }
             Section("Quadrants") {
                 ForEach(Quadrant.allCases, id: \.self) { quadrant in
+                    // Drop items here to move them to the quadrant.
                     row(.quadrant(quadrant), quadrant.symbol)
+                        .dropDestination(for: String.self) { ids, _ in workspace.drop(ids, on: quadrant) }
                 }
             }
             if !tags.isEmpty {
@@ -138,6 +140,10 @@ struct OutlineView: View {
             } else {
                 List(selection: $workspace.selection) {
                     OutlineLevel(items: roots, parent: nil, context: .init(filter: filter, now: now, ids: ids))
+                }
+                // The selection, or only the row of the click when that row is not selected.
+                .contextMenu(forSelectionType: UUID.self) { ids in
+                    PriorityCommands(workspace: workspace, ids: ids)
                 }
                 .onDeleteCommand { workspace.deleteSelection() }
                 .onKeyPress(.tab, phases: .down) { press in

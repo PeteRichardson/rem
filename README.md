@@ -60,7 +60,10 @@ make install-app     # copy Rem.app to /Applications
 
 The app has a sidebar (All, Today, Done, the four quadrants and the tags), an outline with
 sub-items, and an inspector. Drag a row onto another row to make it a sub-item, or use Tab and
-Shift-Tab. A menu bar item gives quick add and the open DO items. The app syncs with iCloud.
+Shift-Tab. To move the selected items to a quadrant, drag them onto the quadrant in the sidebar,
+or push ⌘1 (DO) to ⌘4 (ELIMINATE). ⌃⌘↑ and ⌃⌘↓ raise and lower the rank. The Item menu and the
+right-click menu of a row have the same commands. A menu bar item gives quick add and the open
+DO items. The app syncs with iCloud.
 
 The CLI is in the app at `Rem.app/Contents/Helpers/rem`. A change from the CLI shows in the open
 app at once. Settings has the quadrant names, how the inspector opens in a new window (hidden,
@@ -70,7 +73,16 @@ The quadrant names and the inspector setting sync to all devices. The CLI also r
 The **Rem List** widget (medium, large and extra-large sizes, on the desktop or in Notification
 Center) shows the open items in the same format as the printed label. Click a checkbox to
 complete an item and its sub-items, the printer button to print the label (as `rem print`), or
-an item to open it in the app. A change from the app, the CLI or iCloud shows in the widget at
+an item to open it in the app. The **+** button opens the app with a new item.
+
+The **Rem Quadrants** widget (large and extra-large sizes) shows the four quadrants as a 2×2
+grid. The **+** button in a quadrant opens the app with a new item in that quadrant.
+
+To move or reprioritize items from a widget, click the select button, then click the items.
+Click a quadrant heading to move the selected items to that quadrant. The arrow buttons move
+them up or down, and the H, N and L buttons set the rank. Click Done to stop.
+
+A change from the app, the CLI or iCloud shows in the widget at
 once while the app is open. A change that the widget makes reaches iCloud when the app opens.
 To change the widget text size (Small, Medium or Large), open Rem Settings > Widget. This
 setting is for this Mac only; it does not sync.

@@ -23,10 +23,18 @@ public struct LabelNode: Sendable, Equatable {
     }
 }
 
-/// One row of a label outline: a heading, or an open item at its sub-item depth.
-public enum OutlineRow: Sendable, Equatable {
-    case header(String)
-    case item(id: UUID?, title: String, depth: Int)
+/// An open item of a label outline, at its sub-item depth.
+public struct OutlineItem: Sendable, Equatable {
+    /// `LabelNode.id`.
+    public var id: UUID?
+    public var title: String
+    public var depth: Int
+
+    public init(id: UUID?, title: String, depth: Int) {
+        self.id = id
+        self.title = title
+        self.depth = depth
+    }
 }
 
 /// Makes ZD620 list labels from items, with LabelKit's `ListLayout`
@@ -50,44 +58,29 @@ public struct LabelBuilder {
 
     /// Each item is a heading, with its open sub-items as checkbox lines under it.
     public func lines(forItems items: [LabelNode]) -> [ListLine] {
-        lines(Self.rows(forItems: items))
+        lines(items.map { ($0.title, Self.outline($0.children)) })
     }
 
     /// One heading for each section (for example a quadrant or a tag), with its items
     /// and their sub-items as checkbox lines. Empty sections are left out.
     public func lines(forSections sections: [(title: String, items: [LabelNode])]) -> [ListLine] {
-        lines(Self.rows(forSections: sections))
-    }
-
-    /// The label rules, with no text format: the label and the desktop widget both use them.
-    public static func rows(forItems items: [LabelNode]) -> [OutlineRow] {
-        items.flatMap { [.header($0.title)] + outline($0.children, depth: 0) }
-    }
-
-    public static func rows(forSections sections: [(title: String, items: [LabelNode])]) -> [OutlineRow] {
-        sections.filter { !$0.items.isEmpty }.flatMap { [.header($0.title)] + outline($0.items, depth: 0) }
+        lines(sections.filter { !$0.items.isEmpty }.map { ($0.title, Self.outline($0.items)) })
     }
 
     public func label(_ lines: [ListLine]) -> ZPLLabel {
         layout.makeLabel(lines, environment: environment)
     }
 
-    /// A blank line before each heading but the first, and a checkbox and indent for each item.
-    private func lines(_ rows: [OutlineRow]) -> [ListLine] {
-        var lines: [ListLine] = []
-        for row in rows {
-            switch row {
-            case .header(let title):
-                if !lines.isEmpty { lines.append(.blank) }
-                lines.append(.header(title))
-            case .item(_, let title, let depth):
-                lines.append(.item(String(repeating: Self.indent, count: depth) + Self.checkbox + title))
-            }
+    /// A blank line between the blocks, and a checkbox and indent for each item.
+    private func lines(_ blocks: [(heading: String, items: [OutlineItem])]) -> [ListLine] {
+        blocks.enumerated().flatMap { index, block in
+            (index > 0 ? [ListLine.blank] : []) + [.header(block.heading)]
+                + block.items.map { .item(String(repeating: Self.indent, count: $0.depth) + Self.checkbox + $0.title) }
         }
-        return lines
     }
 
-    private static func outline(_ nodes: [LabelNode], depth: Int) -> [OutlineRow] {
-        nodes.flatMap { [.item(id: $0.id, title: $0.title, depth: depth)] + outline($0.children, depth: depth + 1) }
+    /// The nodes and their sub-items, in label order.
+    public static func outline(_ nodes: [LabelNode], depth: Int = 0) -> [OutlineItem] {
+        nodes.flatMap { [OutlineItem(id: $0.id, title: $0.title, depth: depth)] + outline($0.children, depth: depth + 1) }
     }
 }

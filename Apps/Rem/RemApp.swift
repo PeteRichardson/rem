@@ -79,6 +79,8 @@ struct RemCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.command, .option])
                 .disabled(one)
             Divider()
+            PriorityCommands(workspace: workspace, ids: workspace?.selection ?? [])
+            Divider()
             Button("Delete") { workspace?.deleteSelection() }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(none)
@@ -87,5 +89,30 @@ struct RemCommands: Commands {
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(workspace == nil)
         }
+    }
+}
+
+/// Move to a quadrant and change the rank of items: the selection in the Item menu (with
+/// keys), and the rows of a right-click in the context menu.
+struct PriorityCommands: View {
+    let workspace: Workspace?
+    let ids: Set<UUID>
+
+    var body: some View {
+        Group {
+            Menu("Move To") {
+                ForEach(Array(Quadrant.allCases.enumerated()), id: \.element) { index, quadrant in
+                    Button(workspace?.store.names.title(quadrant) ?? quadrant.defaultTitle) {
+                        workspace?.move(ids, to: quadrant)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                }
+            }
+            Button("Raise Rank") { workspace?.changeRank(ids, up: true) }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .control])
+            Button("Lower Rank") { workspace?.changeRank(ids, up: false) }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .control])
+        }
+        .disabled(ids.isEmpty)
     }
 }

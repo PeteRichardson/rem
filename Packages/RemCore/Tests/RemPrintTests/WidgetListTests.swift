@@ -4,7 +4,7 @@ import SwiftData
 import Testing
 @testable import RemPrint
 
-/// The desktop widget's rows: the same sections and items as the printed label.
+/// The desktop widgets' sections: the same sections and items as the printed label.
 @MainActor
 struct WidgetListTests {
     let container: ModelContainer
@@ -22,60 +22,84 @@ struct WidgetListTests {
         return item
     }
 
-    @Test func rowsFollowTheLabelSectionsAndIndent() throws {
+    @Test func sectionsFollowTheLabelWithTheEmptyQuadrantsToo() throws {
         let call = try add("Call", .doFirst)
         let trip = try add("Plan trip", .plan)
         let book = try add("Book hotel", .plan, under: trip)
         try add("Old", .plan, done: true)
         try add("Paid", .plan, under: trip, done: true)
 
-        let job = try PrintJob.view(.all, repo: repo, names: QuadrantNames())
-        let list = WidgetList(job)
+        let list = WidgetList(try PrintJob.view(.all, repo: repo, names: QuadrantNames()))
 
-        #expect(list.rows == [
-            .header("URGENT/IMPORTANT"),
-            .item(id: call.uuid, title: "Call", depth: 0),
-            .header("NOT URGENT/IMPORTANT"),
-            .item(id: trip.uuid, title: "Plan trip", depth: 0),
-            .item(id: book.uuid, title: "Book hotel", depth: 1),
+        #expect(list.sections == [
+            .init(title: "URGENT/IMPORTANT", quadrant: .doFirst,
+                  items: [.init(id: call.uuid, title: "Call", depth: 0)]),
+            .init(title: "NOT URGENT/IMPORTANT", quadrant: .plan, items: [
+                .init(id: trip.uuid, title: "Plan trip", depth: 0),
+                .init(id: book.uuid, title: "Book hotel", depth: 1),
+            ]),
+            .init(title: "URGENT/NOT IMPORTANT", quadrant: .delegate, items: []),
+            .init(title: "NOT URGENT/NOT IMPORTANT", quadrant: .eliminate, items: []),
         ])
+        #expect(list.section(.plan)?.items.count == 2)
     }
 
-    // MARK: - Fit to the widget size
+    // MARK: - Fit the list widget
 
-    /// DO: a / PLAN: b, c — five rows.
-    let five = WidgetList(rows: [
-        .header("DO"), .item(id: nil, title: "a", depth: 0),
-        .header("PLAN"), .item(id: nil, title: "b", depth: 0), .item(id: nil, title: "c", depth: 1),
+    static func item(_ title: String, _ depth: Int = 0) -> OutlineItem {
+        OutlineItem(id: nil, title: title, depth: depth)
+    }
+
+    /// DO: a / PLAN: b, c / DELEGATE: (empty) — five lines when the empty section is left out.
+    let list = WidgetList(sections: [
+        .init(title: "DO", quadrant: .doFirst, items: [item("a")]),
+        .init(title: "PLAN", quadrant: .plan, items: [item("b"), item("c", 1)]),
+        .init(title: "DELEGATE", quadrant: .delegate, items: []),
     ])
 
-    @Test func allRowsFitWithNoMoreLine() {
-        let fit = five.fitting(lines: 5)
-        #expect(fit.rows == five.rows)
+    @Test func allFitsWithNoMoreLineAndNoEmptySection() {
+        let fit = list.fitting(lines: 5)
+        #expect(fit.sections.map(\.title) == ["DO", "PLAN"])
+        #expect(fit.sections[1].items.count == 2)
         #expect(fit.hiddenItems == 0)
     }
 
-    @Test func cutListKeepsOneLineForMoreAndCountsHiddenItems() {
-        // Four lines: three rows and "+ N more". The third row is a heading with no items
-        // under it, so it goes too.
-        let fit = five.fitting(lines: 4)
-        #expect(fit.rows == [.header("DO"), .item(id: nil, title: "a", depth: 0)])
+    @Test func emptySectionsShowWhenAsked() {
+        // When items are selected, every quadrant heading is a place to move them to.
+        let fit = list.fitting(lines: 6, emptySections: true)
+        #expect(fit.sections.map(\.title) == ["DO", "PLAN", "DELEGATE"])
+        #expect(fit.hiddenItems == 0)
+    }
+
+    @Test func cutListKeepsOneLineForMoreAndDropsAHeadingWithNoItems() {
+        // Four lines: three rows and "+ N more". The third row is the PLAN heading with
+        // no items under it, so it goes too.
+        let fit = list.fitting(lines: 4)
+        #expect(fit.sections == [.init(title: "DO", quadrant: .doFirst, items: [Self.item("a")])])
         #expect(fit.hiddenItems == 2)
     }
 
     @Test func cutInsideASectionKeepsItsHeading() {
-        // Six rows in five lines: four rows and "+ 2 more".
-        let cut = WidgetList(rows: five.rows + [.item(id: nil, title: "d", depth: 0)]).fitting(lines: 5)
-        #expect(cut.rows == [
-            .header("DO"), .item(id: nil, title: "a", depth: 0),
-            .header("PLAN"), .item(id: nil, title: "b", depth: 0),
-        ])
-        #expect(cut.hiddenItems == 2)
+        // Six lines with the empty section, in five: DO, a, PLAN, b and "+ 1 more".
+        let fit = list.fitting(lines: 5, emptySections: true)
+        #expect(fit.sections.map(\.title) == ["DO", "PLAN"])
+        #expect(fit.sections[1].items == [Self.item("b")])
+        #expect(fit.hiddenItems == 1)
     }
 
     @Test func noRoomShowsOnlyTheMoreLine() {
-        let fit = five.fitting(lines: 1)
-        #expect(fit.rows.isEmpty)
+        let fit = list.fitting(lines: 1)
+        #expect(fit.sections.isEmpty)
         #expect(fit.hiddenItems == 3)
+    }
+
+    // MARK: - Fit one cell of the quadrant widget
+
+    @Test func aCellKeepsOneLineForMore() {
+        let cell = WidgetList.Section(title: "DO", quadrant: .doFirst, items: [Self.item("a"), Self.item("b"), Self.item("c")])
+        let fit = cell.fitting(lines: 2)
+        #expect(fit.items == [Self.item("a")])
+        #expect(fit.hiddenItems == 2)
+        #expect(cell.fitting(lines: 3).hiddenItems == 0)
     }
 }

@@ -5,5 +5,6 @@ import WidgetKit
 struct RemWidgetBundle: WidgetBundle {
     var body: some Widget {
         ListWidget()
+        QuadrantWidget()
     }
 }

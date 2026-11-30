@@ -189,6 +189,12 @@ public final class ItemRepository {
         return item
     }
 
+    /// The items with these `uuid`s that exist, in no set order.
+    public func items(withIDs ids: Set<UUID>) throws -> [Item] {
+        guard !ids.isEmpty else { return [] }
+        return try allItems().filter { ids.contains($0.uuid) }
+    }
+
     // MARK: - Changes
 
     @discardableResult
@@ -210,6 +216,12 @@ public final class ItemRepository {
     }
 
     public func move(_ item: Item, to position: MovePosition) throws {
+        try place(item, at: position)
+        try context.save()
+    }
+
+    /// `move` with no save, for a change of several items that saves one time.
+    private func place(_ item: Item, at position: MovePosition) throws {
         let newParent: Item?
         switch position {
         case .under(let parent): newParent = parent
@@ -241,7 +253,6 @@ public final class ItemRepository {
         item.parent = newParent
         item.sortIndex = index
         item.touch(now())
-        try context.save()
     }
 
     public func setPriority(_ items: [Item], quadrant: Quadrant, rank: Rank) throws {
@@ -251,6 +262,70 @@ public final class ItemRepository {
             item.touch(now())
         }
         try context.save()
+    }
+
+    /// Moves the items to a section of the grid. Each item keeps its rank. A sub-item becomes
+    /// the last top-level item, so that it shows in that section; an item under another of
+    /// `items` moves with that item and keeps its place.
+    public func moveToQuadrant(_ items: [Item], _ quadrant: Quadrant) throws {
+        for item in Self.tops(of: items) {
+            if item.parent != nil { try place(item, at: .under(nil)) }
+            item.quadrant = quadrant
+            item.touch(now())
+        }
+        try context.save()
+    }
+
+    /// Changes the rank of the items. Each item keeps its quadrant.
+    public func setRank(_ items: [Item], _ rank: Rank) throws {
+        for item in items {
+            item.rank = rank
+            item.touch(now())
+        }
+        try context.save()
+    }
+
+    /// Raises or lowers the rank of each item by one step. An item at the end rank keeps it.
+    public func stepRank(_ items: [Item], up: Bool) throws {
+        for item in items {
+            guard let rank = item.rank.stepped(up: up) else { continue }
+            item.rank = rank
+            item.touch(now())
+        }
+        try context.save()
+    }
+
+    /// Moves each item one place up or down among the open items at its level, in the order
+    /// that the grid and the label show (a top-level item: its quadrant, by rank). A top-level
+    /// item that passes an item of another rank takes that rank, so that the move shows.
+    /// Selected items next to each other move as one block.
+    public func moveInQuadrant(_ items: [Item], up: Bool) throws {
+        let selected = Set(items.map(\.persistentModelID))
+        // Nearest to the end first, so that each item moves past an item that is not selected.
+        let grid = try grid()
+        let positions = items.map { item in (item, openLevel(of: item, in: grid).firstIndex { $0 === item } ?? 0) }
+        for (item, _) in positions.sorted(by: { up ? $0.1 < $1.1 : $0.1 > $1.1 }) {
+            // The order changes after each move, so get it again.
+            let level = openLevel(of: item, in: item.parent == nil ? try self.grid() : [:])
+            guard let index = level.firstIndex(where: { $0 === item }) else { continue }
+            let target = up ? index - 1 : index + 1
+            guard level.indices.contains(target), !selected.contains(level[target].persistentModelID) else { continue }
+            let neighbor = level[target]
+            if item.parent == nil { item.rank = neighbor.rank }
+            try place(item, at: up ? .before(neighbor) : .after(neighbor))
+        }
+        try context.save()
+    }
+
+    /// The open items at the level of `item`, in the order that the grid shows.
+    private func openLevel(of item: Item, in grid: [Quadrant: [Item]]) -> [Item] {
+        let level = if let parent = item.parent { visibleChildren(of: parent) } else { grid[item.quadrant] ?? [] }
+        return level.filter { !$0.isCompleted }
+    }
+
+    /// `items` without the items that have an ancestor in `items`.
+    public static func tops(of items: [Item]) -> [Item] {
+        items.filter { item in !items.contains { item !== $0 && item.hasAncestor($0) } }
     }
 
     public func setPriority(_ items: [Item], to priority: TPriority) throws {

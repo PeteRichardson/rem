@@ -42,9 +42,10 @@ final class Workspace {
     private var repo: ItemRepository { store.repo }
 
     /// The selected items, in no set order.
-    var selectedItems: [Item] {
-        guard !selection.isEmpty else { return [] }
-        return ((try? repo.allItems()) ?? []).filter { selection.contains($0.uuid) }
+    var selectedItems: [Item] { items(withUUIDs: selection) }
+
+    private func items(withUUIDs ids: Set<UUID>) -> [Item] {
+        (try? repo.items(withIDs: ids)) ?? []
     }
 
     /// The selected item, when exactly one is selected.
@@ -68,9 +69,11 @@ final class Workspace {
     // MARK: - New items
 
     /// Makes an item after the selected item (same parent), or under it with `asChild`.
-    func newItem(asChild: Bool) {
+    /// A `quadrant` puts the new item in that quadrant, in place of the view's quadrant.
+    func newItem(asChild: Bool, quadrant: Quadrant? = nil) {
         if currentFilter == .done { filter = .all }
-        let values = currentFilter.newItem(title: "New Item")
+        var values = currentFilter.newItem(title: "New Item")
+        if let quadrant { values.quadrant = quadrant }
         let anchor = selectedItem
         let item: Item? = store.perform("Add Item") { repo in
             if asChild, let parent = anchor {
@@ -89,13 +92,23 @@ final class Workspace {
 
     // MARK: - Links
 
-    /// A `rem://` link, for example from the desktop widget. An item link shows the item:
-    /// the view changes to All, its ancestors open, and it is the only selected item.
+    /// A `rem://` link, for example from the desktop widgets. An item link shows the item:
+    /// the view changes to All, its ancestors open, and it is the only selected item. A
+    /// new-item link makes a top-level item at the end of the view, ready to type its title.
     func open(_ link: RemLink) {
-        guard case .item(let id) = link, let item = try? repo.item(withID: id) else { return }
-        filter = .all
-        collapsed.subtract(item.ancestors.map(\.uuid))
-        selection = [item.uuid]
+        switch link {
+        case .app:
+            break
+        case .item(let id):
+            guard let item = try? repo.item(withID: id) else { return }
+            filter = .all
+            collapsed.subtract(item.ancestors.map(\.uuid))
+            selection = [item.uuid]
+        case .newItem(let quadrant):
+            if let quadrant, filter != .quadrant(quadrant) { filter = .all }
+            selection = []
+            newItem(asChild: false, quadrant: quadrant)
+        }
     }
 
     // MARK: - Completion
@@ -126,7 +139,7 @@ final class Workspace {
         let items = selectedItems
         guard !items.isEmpty else { return }
         // An item under another selected item goes with its ancestor.
-        let tops = items.filter { item in !items.contains { item !== $0 && item.hasAncestor($0) } }
+        let tops = ItemRepository.tops(of: items)
         store.perform(tops.count == 1 ? "Delete Item" : "Delete Items") { repo in
             for item in tops { try repo.delete(item) }
         }
@@ -171,20 +184,50 @@ final class Workspace {
         store.perform("Move Down") { try $0.move(item, to: .after(level[index + 1])) }
     }
 
+    // MARK: - Priority
+
+    /// Moves items to a quadrant (⌘1 to ⌘4, the menus, and a drop on the sidebar).
+    @discardableResult
+    func move(_ ids: Set<UUID>, to quadrant: Quadrant) -> Bool {
+        let items = self.items(withUUIDs: ids)
+        guard !items.isEmpty else { return false }
+        store.perform("Move to \(store.names.title(quadrant))") { try $0.moveToQuadrant(items, quadrant) }
+        return true
+    }
+
+    /// Raises or lowers the rank of each item by one step (⌃⌘↑ and ⌃⌘↓, and the menus).
+    func changeRank(_ ids: Set<UUID>, up: Bool) {
+        let items = self.items(withUUIDs: ids)
+        guard !items.isEmpty else { return }
+        store.perform(up ? "Raise Rank" : "Lower Rank") { try $0.stepRank(items, up: up) }
+    }
+
     func moveToTopLevel(_ item: Item) {
         store.perform("Move to Top Level") { try $0.move(item, to: .under(nil)) }
     }
 
     // MARK: - Drag and drop
 
-    private func items(withIDs ids: [String]) -> [Item] {
+    /// The items that a drag moves. A drag of a selected row moves the selection, as in the
+    /// Finder; a drag of a row that is not selected moves only that row.
+    private func dragged(_ ids: [String]) -> Set<UUID> {
         let uuids = Set(ids.compactMap(UUID.init(uuidString:)))
-        return ((try? repo.allItems()) ?? []).filter { uuids.contains($0.uuid) }
+        return uuids.isDisjoint(with: selection) ? uuids : uuids.union(selection)
+    }
+
+    /// The dragged items. An item under another dragged item goes with its ancestor.
+    private func draggedItems(_ ids: [String]) -> [Item] {
+        ItemRepository.tops(of: items(withUUIDs: dragged(ids)))
+    }
+
+    /// A drop on a quadrant in the sidebar: the dragged items move to that quadrant.
+    func drop(_ ids: [String], on quadrant: Quadrant) -> Bool {
+        move(dragged(ids), to: quadrant)
     }
 
     /// A drop on a row: the dragged items become its last sub-items.
     func drop(_ ids: [String], onto target: Item) -> Bool {
-        let moved = items(withIDs: ids).filter { $0 !== target }
+        let moved = draggedItems(ids).filter { $0 !== target && !target.hasAncestor($0) }
         guard !moved.isEmpty else { return false }
         store.perform("Move") { repo in
             for item in moved { try repo.move(item, to: .under(target)) }
@@ -195,7 +238,7 @@ final class Workspace {
 
     /// A drop between rows of one level: the dragged items go to that place.
     func drop(_ ids: [String], at offset: Int, in level: [Item], parent: Item?) {
-        let moved = items(withIDs: ids)
+        let moved = draggedItems(ids)
         guard !moved.isEmpty else { return }
         store.perform("Move") { repo in
             // Before the row at `offset`, else after the last row, else under the parent.
