@@ -29,9 +29,9 @@ private struct ItemInspector: View {
     var body: some View {
         Form {
             Section {
-                TextField("Title", text: $title, axis: .vertical)
+                ProseField(label: "Title", text: $title)
                     .onSubmit(saveTitle)
-                TextField("Notes", text: $notes, axis: .vertical)
+                ProseField(label: "Notes", text: $notes)
                     .lineLimit(3...10)
             }
 
@@ -147,6 +147,23 @@ private struct ItemInspector: View {
         guard wanted != current else { return }
         store.perform("Change Tags") {
             try $0.updateTags(item, add: Array(wanted.subtracting(current)), remove: Array(current.subtracting(wanted)))
+        }
+    }
+}
+
+/// A text field for prose (title, notes): the label on the left, and the text aligned to the
+/// leading edge. A grouped form gives a labeled field a label column and trailing text;
+/// `labelsHidden()` turns that off. The row is an `HStack`, because `LabeledContent` puts the
+/// label above a multi-line field.
+private struct ProseField: View {
+    let label: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            TextField(label, text: $text, axis: .vertical)
+                .labelsHidden()
         }
     }
 }
