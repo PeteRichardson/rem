@@ -99,11 +99,13 @@ enum LoginItem {
 struct QuadrantNamesSection: View {
     @Environment(AppStore.self) private var store
     @State private var drafts: [Quadrant: [QuadrantText: String]] = [:]
+    @State private var expanded: Set<Quadrant> = []
 
     var body: some View {
         Section {
             ForEach(Quadrant.allCases, id: \.self) { quadrant in
-                DisclosureGroup {
+                header(quadrant)
+                if expanded.contains(quadrant) {
                     ForEach(QuadrantText.allCases, id: \.self) { text in
                         field(quadrant, text)
                     }
@@ -112,8 +114,6 @@ struct QuadrantNamesSection: View {
                         drafts[quadrant] = nil
                     }
                     .disabled(!QuadrantText.allCases.contains { store.names.isCustom(quadrant, $0) })
-                } label: {
-                    LabeledContent(quadrant.defaultTitle, value: store.names.title(quadrant))
                 }
             }
         } header: {
@@ -121,6 +121,31 @@ struct QuadrantNamesSection: View {
         } footer: {
             Text("These names sync to all your devices and to rem. Press Return to save a change.")
         }
+    }
+
+    /// The row that opens and closes a quadrant. It is one button, not a DisclosureGroup, so
+    /// that the focus ring goes around the full row and not only the disclosure triangle.
+    /// (A custom DisclosureGroupStyle would put the fields in one Form row, not one row each.)
+    private func header(_ quadrant: Quadrant) -> some View {
+        let isOpen = expanded.contains(quadrant)
+        return Button {
+            withAnimation { expanded.formSymmetricDifference([quadrant]) }
+        } label: {
+            LabeledContent {
+                Text(store.names.title(quadrant))
+            } label: {
+                Label {
+                    Text(quadrant.defaultTitle)
+                } icon: {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
     }
 
     private func field(_ quadrant: Quadrant, _ text: QuadrantText) -> some View {
