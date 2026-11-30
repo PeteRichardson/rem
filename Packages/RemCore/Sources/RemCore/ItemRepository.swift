@@ -29,6 +29,7 @@ public struct NewItem: Sendable {
     public var notes: String = ""
     /// `nil` = the parent's quadrant for a sub-item, else ELIMINATE (as `t` does for no priority).
     public var quadrant: Quadrant?
+    /// `nil` = normal, also for a sub-item.
     public var rank: Rank?
     public var tags: [String] = []
     public var dueDate: Date?
@@ -204,7 +205,7 @@ public final class ItemRepository {
         let item = Item(title: title, createdAt: now())
         item.notes = new.notes
         item.quadrant = new.quadrant ?? parent?.quadrant ?? .eliminate
-        item.rank = new.rank ?? parent?.rank ?? .normal
+        item.rank = new.rank ?? .normal
         item.dueDate = new.dueDate
         item.dueHasTime = new.dueDate != nil && new.dueHasTime
         context.insert(item)
