@@ -141,7 +141,7 @@ struct Add: ParsableCommand {
         discussion: "Short form: rem <priority> <title>, for example: rem ui Call the bank")
 
     @Argument(help: "The title.") var title: [String]
-    @Option(help: "Priority: a t name or digit, or a quadrant name (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var pri: String?
+    @Option(help: "Priority: a t name or digit, or a quadrant name with an optional + or - (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var pri: String?
     @Option(help: "ID of the parent item.") var parent: String?
     @Option(help: "A tag. Use it again for more tags.") var tag: [String] = []
     @Option(help: "Due date: today, tomorrow, +3d, fri, 2026-12-01, with an optional HH:mm.") var due: String?
@@ -228,7 +228,7 @@ struct Prio: ParsableCommand {
         abstract: "Change the priority (quadrant and rank) of items.",
         discussion: "Short form: rem m <priority> <ID>…")
 
-    @Argument(help: "Priority: a t name or digit, or a quadrant name (normal rank).") var priority: String
+    @Argument(help: "Priority: a t name or digit, or a quadrant name (normal rank; add + or - for high or low).") var priority: String
     @Argument(help: "Item IDs.") var ids: [String]
     @OptionGroup var after: GridAfter
 

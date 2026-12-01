@@ -72,6 +72,15 @@ public enum Rank: Int, CaseIterable, Codable, Sendable, Comparable {
     /// "H", "N" or "L", for a small button.
     public var letter: String { title.prefix(1).uppercased() }
 
+    /// The sign after a quadrant name in a priority argument ("Urgent+"): + is high, - is low.
+    public init?(sign: Character) {
+        switch sign {
+        case "+": self = .high
+        case "-": self = .low
+        default: return nil
+        }
+    }
+
     /// The next rank up or down, or nil when there is none.
     public func stepped(up: Bool) -> Rank? { Rank(rawValue: rawValue + (up ? -1 : 1)) }
 }

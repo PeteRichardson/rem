@@ -86,3 +86,29 @@ struct QuadrantTitleReservedTests {
         #expect(names.heading(.doFirst) == "list")
     }
 }
+
+/// Issue #31: "Urgent+" is DO with the high rank, so no other quadrant can use it as a title.
+struct QuadrantTitleSignTests {
+    @Test(arguments: ["Urgent+", "urgent-", "do+", "DO-"])
+    func setRejectsAnotherQuadrantsNameWithASign(_ title: String) throws {
+        var names = QuadrantNames()
+        try names.set("Urgent", .doFirst, .title)
+        #expect(throws: RemError.self) { try names.set(title, .plan, .title) }
+        #expect(!names.isCustom(.plan, .title))
+    }
+
+    /// The other direction: with DO named "Soon+", "Soon" for PLAN makes "Soon+" mean two things.
+    @Test func setRejectsATitleThatIsAnotherQuadrantsTitleWithoutItsSign() throws {
+        var names = QuadrantNames()
+        try names.set("Soon+", .doFirst, .title)
+        #expect(throws: RemError.self) { try names.set("Soon", .plan, .title) }
+    }
+
+    @Test(arguments: ["Urgent+", "C++", "Later-"])
+    func aTitleCanEndInASign(_ title: String) throws {
+        var names = QuadrantNames()
+        try names.set("Urgent", .doFirst, .title)
+        try names.set(title, .doFirst, .title)
+        #expect(names.title(.doFirst) == title)
+    }
+}

@@ -159,4 +159,17 @@ struct QuickEntryTitleTests {
         let new = NewItem(quickEntry: "Low", names: names)
         #expect(new.title == "Low" && new.quadrant == nil)
     }
+
+    /// Issue #31: a sign after one of the user's titles sets the rank.
+    @Test func aSignAfterATitleSetsTheRank() {
+        let new = NewItem(quickEntry: "Urgent+ Call the bank", names: names)
+        #expect(new.title == "Call the bank")
+        #expect(new.quadrant == .doFirst && new.rank == .high)
+    }
+
+    @Test(arguments: ["Plan+ the trip", "do- the laundry"])
+    func aSignAfterABuiltInNameStaysInTheTitle(_ text: String) {
+        let new = NewItem(quickEntry: text, names: names)
+        #expect(new.title == text && new.quadrant == nil)
+    }
 }

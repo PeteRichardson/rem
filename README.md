@@ -44,7 +44,8 @@ copies your open reminders one time.
 
 - **Eisenhower grid** — each item is in one quadrant, with a rank (high, normal, low) in it.
   The `t` priorities (`ui`, `nui`, `uni`, `nuni`, or a digit 0–9) set both. A quadrant name
-  that you set (for example `Urgent`) sets the quadrant with the normal rank.
+  that you set (for example `Urgent`) sets the quadrant with the normal rank; `Urgent+` and
+  `Urgent-` set the high and low rank.
 - **Sub-items and tags** — an item can have sub-items to any depth. A `#tag` in a title adds
   the tag.
 - **Short IDs** — each item has a hex ID. Any unique prefix of 3 or more characters is
@@ -173,8 +174,11 @@ Priorities:
 
 A quadrant name is also a priority, case-insensitive: the title that you set (for example
 `Urgent`), the default title (`DO`) or the raw name (`do`). It sets the normal rank, so
-`rem m Urgent a28` is the same as `rem m ui a28`. A title cannot be a `t` priority, a digit or a
-`rem` command (`list`, `m`, ...).
+`rem m Urgent a28` is the same as `rem m ui a28`. A `+` or `-` after the name sets the high or
+low rank: `rem m Urgent+ a28` is the same as `rem m uih a28`, and `rem Urgent- Call the bank`
+adds an item with `uil`. ELIMINATE has one rank only, so it ignores the sign. A title cannot be
+a `t` priority, a digit, a `rem` command (`list`, `m`, ...), or the name of another quadrant
+with or without a sign.
 
 A new top-level item with no priority goes in DELEGATE with the normal rank. A new sub-item goes
 in the quadrant of its parent.
