@@ -207,6 +207,19 @@ sub-items, and an inspector. Drag a row onto another row to make it a sub-item. 
 selected items to a quadrant, drag them onto the quadrant in the sidebar. View ▸ Sort By sets
 the order of the outline: Priority (quadrant, then rank; the default), Oldest First or Newest
 First. The toolbar shows the current order. Done always shows the newest completed items first.
+
+In the Priority order, the outline has a section for each quadrant, also when it is empty, and a
+Completed section at the end for the completed top-level items. Drag a row between the rows of a
+section to change its priority:
+
+- At the top of a section, the item gets the high rank. At the bottom, it gets the low rank.
+- In the middle of another section, it gets the normal rank.
+- In the middle of its own section, it gets the rank of the row above, so it stays where you
+  drop it.
+
+Sub-items always show in the order you put them in, also when they are completed: you do them in
+order. Drag a sub-item between its siblings to change that order; its priority does not change.
+
 The Item menu and the right-click menu of a row have the same commands. A menu bar item gives
 quick add and the open DO items. A change from the CLI shows in the open app at once.
 
@@ -247,7 +260,8 @@ them up or down, and the H, N and L buttons set the rank. Click Done to stop.
 ## iPhone app
 
 The iPhone app (iOS 18 or later) syncs the same iCloud store as the Mac app. It shows the open
-items and the items completed today. In the Priority order, each quadrant is a section.
+items and the items completed today. In the Priority order, each quadrant is a section, also
+when it is empty, and the completed items are in a Completed section at the end.
 
 | Action | How |
 | --- | --- |
@@ -255,6 +269,7 @@ items and the items completed today. In the Priority order, each quadrant is a s
 | Complete | Tap the circle, or swipe the row right. |
 | Delete | Swipe the row left and tap **Delete**. |
 | Change the priority | Swipe the row left and tap **Priority**, touch and hold the row, or tap the row and use the pickers. |
+| Move | Touch and hold the row, then drag it to a place in a quadrant section. The rules are the same as on the Mac. |
 | Sort | Tap **⋯ ▸ Sort By**. Each device keeps its own order. |
 | Edit | Tap the row: title, notes, quadrant, rank and due date. |
 | Undo | Shake the iPhone. |
@@ -301,7 +316,7 @@ REM_STORE="$HOME/Library/Group Containers/RFDDK5QUG8.com.peterichardson.rem.shar
 
 - **The CLI and the widgets are macOS only.** They need macOS 15 or later.
 - **The iPhone app is a first version.** It has no filters (Today, Done, tags), no sub-item
-  entry, no manual reorder, no widgets and no app icon. There is no iPad layout and no Watch app.
+  entry, no widgets and no app icon. There is no iPad layout and no Watch app.
 - **One printer model.** Printing supports only the Zebra ZD620, through LabelKit.
 - **Reminders import is flat.** EventKit does not show sub-tasks or tags from Reminders.app, so
   they come in as flat items with no tags.

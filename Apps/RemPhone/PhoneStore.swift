@@ -145,6 +145,34 @@ final class PhoneStore {
         perform("Move to \(names.title(quadrant))") { try $0.moveToQuadrant([item], quadrant) }
     }
 
+    // MARK: - Drag and drop
+
+    /// The items of a drag, by `Item.uuid` text.
+    private func dragged(_ ids: [String]) -> [Item] {
+        (try? repo.items(withIDs: Set(ids.compactMap(UUID.init(uuidString:))))) ?? []
+    }
+
+    /// A drop between the rows of a quadrant section, at `offset` in its rows: the items move
+    /// there and get the priority of that place (see `ItemRepository.drop`). The other
+    /// sections take no drop: their order does not change.
+    @discardableResult
+    func drop(_ ids: [String], at offset: Int, in section: ItemSection) -> Bool {
+        guard let quadrant = section.quadrant else { return false }
+        let items = dragged(ids)
+        guard !items.isEmpty else { return false }
+        perform("Move to \(names.title(quadrant))") {
+            try $0.drop(items, at: offset, in: quadrant, rows: section.items)
+        }
+        return true
+    }
+
+    /// A drop between the sub-items of `parent`: the items go to that place.
+    func drop(_ ids: [String], at offset: Int, among level: [Item], of parent: Item) {
+        let items = dragged(ids)
+        guard !items.isEmpty else { return }
+        perform("Move") { try $0.drop(items, at: offset, among: level, of: parent) }
+    }
+
     func setRank(_ item: Item, _ rank: Rank) {
         guard item.rank != rank else { return }
         perform("Change Rank") { try $0.setRank([item], rank) }

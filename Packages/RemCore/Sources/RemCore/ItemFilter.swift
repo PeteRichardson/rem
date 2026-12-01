@@ -63,12 +63,22 @@ public enum ItemFilter: Hashable, Sendable {
         }
     }
 
-    /// The sub-items shown under a row: in manual order, or in the order of `sort`.
-    public func children(of item: Item, sort: ItemSort? = nil, now: Date = Date(),
-                         calendar: Calendar = .current) -> [Item] {
+    /// The top-level rows in sections (see `ItemSort.sections`). A quadrant view has only the
+    /// section of its quadrant. Done has its own order, in one section of completed rows.
+    public func sections(_ items: [Item], sort: ItemSort, now: Date = Date(),
+                         calendar: Calendar = .current) -> [ItemSection] {
+        // `ItemSort.sections` sorts the rows, so they are not sorted here.
+        let roots = roots(items, now: now, calendar: calendar)
+        guard usesSort else { return roots.isEmpty ? [] : [ItemSection(kind: .completed, items: roots)] }
+        if case .quadrant(let quadrant) = self { return sort.sections(roots, quadrants: [quadrant]) }
+        return sort.sections(roots)
+    }
+
+    /// The sub-items shown under a row, in manual order in every sort: sub-items are done in
+    /// order, so a completed sub-item keeps its place.
+    public func children(of item: Item, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
         if self == .done { return [] }
-        let children = item.sortedChildren.filter { $0.isVisible(on: now, calendar: calendar) }
-        return sort?.sorted(children) ?? children
+        return item.sortedChildren.filter { $0.isVisible(on: now, calendar: calendar) }
     }
 
     /// Values for an item made while this filter is shown, so that the new item shows in it.

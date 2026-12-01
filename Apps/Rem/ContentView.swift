@@ -129,10 +129,11 @@ struct OutlineView: View {
         @Bindable var workspace = workspace
         let filter = workspace.currentFilter
         let now = Date()
-        let roots = filter.roots(items, sort: workspace.sort, now: now)
+        let sections = filter.sections(items, sort: workspace.sort, now: now)
         let ids = store.shortIDs()
+        let context = OutlineContext(filter: filter, sort: workspace.sort, now: now, ids: ids)
         Group {
-            if roots.isEmpty {
+            if sections.allSatisfy(\.items.isEmpty) {
                 ContentUnavailableView {
                     Label("No Items", systemImage: "checklist")
                 } description: {
@@ -140,8 +141,13 @@ struct OutlineView: View {
                 }
             } else {
                 List(selection: $workspace.selection) {
-                    OutlineLevel(items: roots, parent: nil,
-                                 context: .init(filter: filter, sort: workspace.sort, now: now, ids: ids))
+                    ForEach(sections) { section in
+                        Section {
+                            OutlineSection(section: section, context: context)
+                        } header: {
+                            OutlineSectionHeader(section: section)
+                        }
+                    }
                 }
                 // The selection, or only the row of the click when that row is not selected.
                 .contextMenu(forSelectionType: UUID.self) { ids in
@@ -167,11 +173,65 @@ struct OutlineContext {
     var ids: [UUID: String]
 }
 
-/// The rows of one level of the outline. A drop between rows moves items to that place.
+/// The top-level rows of one section. In a quadrant section, a drop between rows moves the
+/// items to that place and changes their priority; an empty quadrant section has a row to
+/// drop on. The other sections take no drop between rows: their order does not change.
+struct OutlineSection: View {
+    @Environment(Workspace.self) private var workspace
+    let section: ItemSection
+    let context: OutlineContext
+
+    var body: some View {
+        if section.quadrant != nil {
+            if section.items.isEmpty {
+                Text("Drag items here")
+                    .foregroundStyle(.tertiary)
+                    .dropDestination(for: String.self) { ids, _ in workspace.drop(ids, at: 0, in: section) }
+            } else {
+                rows.dropDestination(for: String.self) { ids, offset in
+                    workspace.drop(ids, at: offset, in: section)
+                }
+            }
+        } else {
+            rows
+        }
+    }
+
+    private var rows: some DynamicViewContent {
+        ForEach(section.items, id: \.uuid) { item in
+            OutlineNode(item: item, context: context)
+        }
+    }
+}
+
+/// A section header: the quadrant title in its color, or "Completed", and the number of rows.
+/// An age order shows all the open rows in one section with no title.
+struct OutlineSectionHeader: View {
+    @Environment(AppStore.self) private var store
+    let section: ItemSection
+
+    var body: some View {
+        switch section.kind {
+        case .quadrant(let quadrant):
+            HStack {
+                Text(store.names.title(quadrant)).foregroundStyle(quadrant.color)
+                Spacer()
+                Text("\(section.items.count)").foregroundStyle(.secondary)
+            }
+            .help(store.names.action(quadrant))
+        case .all:
+            EmptyView()
+        case .completed:
+            Text("Completed")
+        }
+    }
+}
+
+/// The sub-items of one item. A drop between rows moves items to that place.
 struct OutlineLevel: View {
     @Environment(Workspace.self) private var workspace
     let items: [Item]
-    let parent: Item?
+    let parent: Item
     let context: OutlineContext
 
     var body: some View {
@@ -179,7 +239,7 @@ struct OutlineLevel: View {
             OutlineNode(item: item, context: context)
         }
         .dropDestination(for: String.self) { ids, offset in
-            workspace.drop(ids, at: offset, in: items, parent: parent)
+            workspace.drop(ids, at: offset, among: items, of: parent)
         }
     }
 }
@@ -191,7 +251,7 @@ struct OutlineNode: View {
     let context: OutlineContext
 
     var body: some View {
-        let children = context.filter.children(of: item, sort: context.sort, now: context.now)
+        let children = context.filter.children(of: item, now: context.now)
         if children.isEmpty {
             row
         } else {

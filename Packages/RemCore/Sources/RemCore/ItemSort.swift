@@ -41,9 +41,10 @@ public enum ItemSort: String, CaseIterable, Sendable {
 
     /// True when this order puts the two items at the same place, so that the manual order
     /// decides which is first. Move Up and Move Down pass a row only when it ties: other moves
-    /// would not show. In an age order, two items almost never tie.
+    /// would not show. In an age order, two items almost never tie. Sub-items always tie:
+    /// they show in manual order in every sort.
     public func ties(_ a: Item, _ b: Item) -> Bool {
-        isBefore(a, b) == nil
+        a.parent != nil || isBefore(a, b) == nil
     }
 
     /// The items in this order. Manual order breaks a tie.
@@ -69,25 +70,53 @@ public enum ItemSort: String, CaseIterable, Sendable {
     }
 }
 
-/// One section of a list of top-level rows: the rows of one quadrant, or all the rows.
+/// One section of a list of top-level rows: the open rows of one quadrant, all the open rows,
+/// or the completed rows.
 public struct ItemSection: Identifiable {
-    /// The quadrant of every row, or `nil` for a section with rows of all quadrants.
-    public let quadrant: Quadrant?
+    public enum Kind: Hashable, Sendable {
+        /// The open rows of one quadrant, in the Priority order.
+        case quadrant(Quadrant)
+        /// All the open rows, in an age order.
+        case all
+        /// The completed rows, below the other sections.
+        case completed
+    }
+
+    public let kind: Kind
     public let items: [Item]
 
-    public var id: String { quadrant?.rawValue ?? "all" }
+    public init(kind: Kind, items: [Item]) {
+        self.kind = kind
+        self.items = items
+    }
+
+    /// The quadrant of every row in a `.quadrant` section, else `nil`. Only a quadrant section
+    /// takes a drop.
+    public var quadrant: Quadrant? {
+        if case .quadrant(let quadrant) = kind { quadrant } else { nil }
+    }
+
+    public var id: Kind { kind }
 }
 
 public extension ItemSort {
-    /// The rows in this order, in sections. Priority makes one section for each quadrant that
-    /// has rows, in grid order; in each section, open rows are above completed rows. An age
-    /// order makes one section with all the rows. There is no section with no rows.
-    func sections(_ items: [Item]) -> [ItemSection] {
+    /// The rows in this order, in sections. Priority makes one section of open rows for each
+    /// of `quadrants`, in grid order, also when it has no rows, so that the user can drop
+    /// items on it. An age order makes one section with all the open rows, when there are
+    /// some. The completed rows are in a last section, when there are some.
+    func sections(_ items: [Item], quadrants: [Quadrant] = Quadrant.allCases) -> [ItemSection] {
         let sorted = sorted(items)
-        guard self == .priority else { return sorted.isEmpty ? [] : [ItemSection(quadrant: nil, items: sorted)] }
-        return Quadrant.allCases.compactMap { quadrant in
-            let rows = sorted.filter { $0.quadrant == quadrant }
-            return rows.isEmpty ? nil : ItemSection(quadrant: quadrant, items: rows)
+        let open = sorted.filter { !$0.isCompleted }
+        var sections: [ItemSection]
+        if self == .priority {
+            sections = quadrants.sorted().map { quadrant in
+                ItemSection(kind: .quadrant(quadrant), items: open.filter { $0.quadrant == quadrant })
+            }
+        } else {
+            sections = open.isEmpty ? [] : [ItemSection(kind: .all, items: open)]
         }
+        let completed = sorted.filter(\.isCompleted)
+        if !completed.isEmpty { sections.append(ItemSection(kind: .completed, items: completed)) }
+        return sections
     }
 }
