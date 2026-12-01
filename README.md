@@ -32,6 +32,7 @@ copies your open reminders one time.
 - [Examples](#examples)
 - [Mac app](#mac-app)
 - [Widgets](#widgets)
+- [iPhone app](#iphone-app)
 - [Configuration](#configuration)
 - [Known limitations](#known-limitations)
 - [Contributing](#contributing)
@@ -87,6 +88,13 @@ The Mac app:
 ```sh
 make app             # make Rem.xcodeproj, then build Rem.app
 make install-app     # copy Rem.app to /Applications and restart the widget daemon
+```
+
+The iPhone app:
+
+```sh
+make phone           # build the iPhone app for the simulator
+make phone-device    # build the iPhone app for a device (then run it from Xcode, scheme RemPhone)
 ```
 
 The Rem.app bundle includes the CLI at `Rem.app/Contents/Helpers/rem`. Settings in the app has
@@ -236,6 +244,26 @@ them up or down, and the H, N and L buttons set the rank. Click Done to stop.
 
 ---
 
+## iPhone app
+
+The iPhone app (iOS 18 or later) syncs the same iCloud store as the Mac app. It shows the open
+items and the items completed today. In the Priority order, each quadrant is a section.
+
+| Action | How |
+| --- | --- |
+| Add | Tap **+** at the bottom. Type `#tag` in the title to add a tag, or start with a `t` priority (`ui Call the bank`). |
+| Complete | Tap the circle, or swipe the row right. |
+| Delete | Swipe the row left and tap **Delete**. |
+| Change the priority | Swipe the row left and tap **Priority**, touch and hold the row, or tap the row and use the pickers. |
+| Sort | Tap **⋯ ▸ Sort By**. Each device keeps its own order. |
+| Edit | Tap the row: title, notes, quadrant, rank and due date. |
+| Undo | Shake the iPhone. |
+
+An item with open sub-items asks before it completes them, and an item with sub-items asks
+before it deletes them.
+
+---
+
 ## Configuration
 
 ### App Settings
@@ -271,8 +299,9 @@ REM_STORE="$HOME/Library/Group Containers/RFDDK5QUG8.com.peterichardson.rem.shar
 
 ## Known limitations
 
-- **macOS only.** The CLI, the app and the widgets are for macOS 15 or later. The core package
-  also builds for iOS 18 and watchOS 11, but this repo has no iPhone or Watch app.
+- **The CLI and the widgets are macOS only.** They need macOS 15 or later.
+- **The iPhone app is a first version.** It has no filters (Today, Done, tags), no sub-item
+  entry, no manual reorder, no widgets and no app icon. There is no iPad layout and no Watch app.
 - **One printer model.** Printing supports only the Zebra ZD620, through LabelKit.
 - **Reminders import is flat.** EventKit does not show sub-tasks or tags from Reminders.app, so
   they come in as flat items with no tags.
@@ -290,6 +319,7 @@ REM_STORE="$HOME/Library/Group Containers/RFDDK5QUG8.com.peterichardson.rem.shar
 ```sh
 make test            # the package tests (RemCore, RemPrint)
 make test-app        # the Mac app tests (the host app uses a test store)
+make test-phone      # the iPhone UI tests in the simulator (each test uses a new test store)
 ```
 
 <!-- 🖊 TODO: Say if you accept outside contributions, and how (issues first, PRs). -->

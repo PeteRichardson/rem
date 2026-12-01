@@ -26,9 +26,20 @@ public enum StoreLocation: Sendable {
     /// `<group container>/Library/Application Support/Rem/rem.store`.
     public static func sharedStoreURL(appGroup: String = defaultAppGroup) -> URL {
         let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-            ?? FileManager.default.homeDirectoryForCurrentUser
-                .appending(path: "Library/Group Containers/\(appGroup)", directoryHint: .isDirectory)
+            ?? fallbackContainer(appGroup: appGroup)
         return container.appending(path: "Library/Application Support/Rem/rem.store")
+    }
+
+    /// Where the store goes when the process has no App Group container. On the Mac, the group
+    /// folder in the home folder (the CLI). On iOS, the app's own folder: the parent of
+    /// `Library`, so that the path under it is the same as in a group container.
+    private static func fallbackContainer(appGroup: String) -> URL {
+        #if os(macOS)
+        FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Library/Group Containers/\(appGroup)", directoryHint: .isDirectory)
+        #else
+        URL.libraryDirectory.deletingLastPathComponent()
+        #endif
     }
 
     public static var defaultAppGroup: String {

@@ -4,6 +4,7 @@ options:
   bundleIdPrefix: com.peterichardson
   deploymentTarget:
     macOS: "15.0"
+    iOS: "18.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -80,6 +81,50 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Apps/RemWidget/RemWidget.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: YES
+  # The iPhone app. It has the same bundle ID as the Mac app, and syncs the same CloudKit store.
+  RemPhone:
+    type: application
+    platform: iOS
+    sources: [Apps/RemPhone]
+    dependencies:
+      - package: RemCore
+        product: RemCore
+    info:
+      path: Apps/RemPhone/Info.plist
+      properties:
+        CFBundleDisplayName: Rem
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        RemBuildStamp: $(REM_BUILD_STAMP)
+        # CloudKit sends a silent push when another device changes the store.
+        UIBackgroundModes: [remote-notification]
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.peterichardson.rem
+        PRODUCT_NAME: Rem
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Apps/RemPhone/RemPhone.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        # iPhone only for now; the iPad gets its own layout later.
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+  RemPhoneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Apps/RemPhoneUITests]
+    dependencies:
+      - target: RemPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.peterichardson.rem.phone-uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: RemPhone
   RemTests:
     type: bundle.unit-test
     platform: macOS
@@ -114,5 +159,17 @@ schemes:
       config: Release
     analyze:
       config: Debug
+    archive:
+      config: Release
+  RemPhone:
+    build:
+      targets:
+        RemPhone: all
+        RemPhoneUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [RemPhoneUITests]
     archive:
       config: Release

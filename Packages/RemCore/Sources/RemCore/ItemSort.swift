@@ -68,3 +68,26 @@ public enum ItemSort: String, CaseIterable, Sendable {
         return nil
     }
 }
+
+/// One section of a list of top-level rows: the rows of one quadrant, or all the rows.
+public struct ItemSection: Identifiable {
+    /// The quadrant of every row, or `nil` for a section with rows of all quadrants.
+    public let quadrant: Quadrant?
+    public let items: [Item]
+
+    public var id: String { quadrant?.rawValue ?? "all" }
+}
+
+public extension ItemSort {
+    /// The rows in this order, in sections. Priority makes one section for each quadrant that
+    /// has rows, in grid order; in each section, open rows are above completed rows. An age
+    /// order makes one section with all the rows. There is no section with no rows.
+    func sections(_ items: [Item]) -> [ItemSection] {
+        let sorted = sorted(items)
+        guard self == .priority else { return sorted.isEmpty ? [] : [ItemSection(quadrant: nil, items: sorted)] }
+        return Quadrant.allCases.compactMap { quadrant in
+            let rows = sorted.filter { $0.quadrant == quadrant }
+            return rows.isEmpty ? nil : ItemSection(quadrant: quadrant, items: rows)
+        }
+    }
+}

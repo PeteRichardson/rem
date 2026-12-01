@@ -7,7 +7,7 @@ BIN      := $(PACKAGE)/.build/release/rem
 
 APP      := build/DerivedData/Build/Products/Release/Rem.app
 
-.PHONY: all build sign test test-app install clean project app install-app unregister-builds
+.PHONY: all build sign test test-app install clean project app install-app unregister-builds phone phone-device test-phone
 
 LSREGISTER := /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
@@ -81,6 +81,24 @@ install-app: app
 	killall chronod 2>/dev/null || true
 	open /Applications/Rem.app
 
+
+# The iPhone app. SIMULATOR names the simulator for the UI tests.
+SIMULATOR ?= iPhone 18 Pro
+
+phone: project
+	xcodebuild -project Rem.xcodeproj -scheme RemPhone -configuration Debug \
+		-destination 'generic/platform=iOS Simulator' -derivedDataPath build/DerivedData \
+		-allowProvisioningUpdates build
+
+phone-device: project
+	xcodebuild -project Rem.xcodeproj -scheme RemPhone -configuration Debug \
+		-destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
+		-allowProvisioningUpdates build
+
+# The UI tests set REM_STORE, so the app uses a new test store with no iCloud.
+test-phone: project
+	xcodebuild test -project Rem.xcodeproj -scheme RemPhone -destination 'platform=iOS Simulator,name=$(SIMULATOR)' \
+		-derivedDataPath build/DerivedData -allowProvisioningUpdates
 
 clean:
 	swift package --package-path $(PACKAGE) clean
