@@ -18,16 +18,27 @@ struct Session {
     /// The user's quadrant names, from the store.
     let names: QuadrantNames
 
+    /// The store, opened once for each run: the `t` short form reads the names before the
+    /// command opens its session.
+    private static let store = Result { try RemStore.makeContainer(.forCLI()) }
+
     static func open() throws -> Session {
         let container: ModelContainer
         do {
-            container = try RemStore.makeContainer(.forCLI())
+            container = try store.get()
         } catch {
             throw CLIError("Cannot open the store: \(error.localizedDescription)")
         }
         let repo = ItemRepository(container: container)
         try repo.mergeDuplicates()
         return Session(container: container, repo: repo, ids: try repo.shortIDs(), names: try repo.quadrantNames())
+    }
+
+    /// The user's quadrant names, or the defaults when the store cannot open (the command
+    /// then reports the error). For the `t` short form: it reads the store and changes nothing.
+    static func quadrantNames() -> QuadrantNames {
+        guard let container = try? store.get() else { return QuadrantNames() }
+        return (try? ItemRepository(container: container).quadrantNames()) ?? QuadrantNames()
     }
 
     /// A new session on the same store, with short IDs for the changed data. Item changes
@@ -65,9 +76,11 @@ func remCall<T>(_ body: () throws -> T) throws -> T {
     }
 }
 
-func parsePriority(_ text: String) throws -> TPriority {
-    guard let priority = TPriority(name: text) else {
-        throw ValidationError("'\(text)' is not a priority. Use uih, ui, uil, nuih, nui, nuil, unih, uni, unil, nuni or 0-9.")
+/// A priority argument: a `t` name or digit, or a quadrant name (`QuadrantNames.priority(argument:)`).
+func parsePriority(_ text: String, names: QuadrantNames) throws -> TPriority {
+    guard let priority = names.priority(argument: text) else {
+        let titles = Quadrant.allCases.map { names.title($0) }.joined(separator: ", ")
+        throw ValidationError("'\(text)' is not a priority. Use a quadrant name (\(titles)), or uih, ui, uil, nuih, nui, nuil, unih, uni, unil, nuni or 0-9.")
     }
     return priority
 }

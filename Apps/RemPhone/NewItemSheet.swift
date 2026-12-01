@@ -2,7 +2,8 @@ import RemCore
 import SwiftUI
 
 /// The sheet for a new top-level item. The title can have #tags, and can start with a `t`
-/// priority ("ui Call the bank"), as in the CLI; that priority wins over the pickers.
+/// priority or a quadrant title that the user set ("ui Call the bank", "Urgent Call the bank");
+/// that priority wins over the pickers.
 struct NewItemSheet: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -15,7 +16,7 @@ struct NewItemSheet: View {
     @FocusState private var titleFocused: Bool
 
     private var entry: NewItem {
-        var new = NewItem(quickEntry: text)
+        var new = NewItem(quickEntry: text, names: store.names)
         new.quadrant = new.quadrant ?? quadrant
         new.rank = new.rank ?? rank
         new.notes = notes

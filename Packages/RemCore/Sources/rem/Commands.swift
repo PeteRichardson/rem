@@ -29,7 +29,7 @@ struct List: ParsableCommand {
     static let configuration = CommandConfiguration(abstract: "Show items as a tree.")
 
     @Option(help: "Only items with this tag.") var tag: String?
-    @Option(help: "Only items in this quadrant: do, plan, delegate or eliminate.") var quadrant: String?
+    @Option(help: "Only items in this quadrant: its name, or do, plan, delegate or eliminate.") var quadrant: String?
     @Option(help: "Only items due: overdue, today or week.") var due: String?
     @Flag(help: "One line for each matching item, with no sub-items.") var flat = false
     @Flag(help: "Also show items completed before today.") var done = false
@@ -141,7 +141,7 @@ struct Add: ParsableCommand {
         discussion: "Short form: rem <priority> <title>, for example: rem ui Call the bank")
 
     @Argument(help: "The title.") var title: [String]
-    @Option(help: "Priority: a t name or digit (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var pri: String?
+    @Option(help: "Priority: a t name or digit, or a quadrant name (default: the parent's quadrant, else uni: DELEGATE with normal rank).") var pri: String?
     @Option(help: "ID of the parent item.") var parent: String?
     @Option(help: "A tag. Use it again for more tags.") var tag: [String] = []
     @Option(help: "Due date: today, tomorrow, +3d, fri, 2026-12-01, with an optional HH:mm.") var due: String?
@@ -150,7 +150,7 @@ struct Add: ParsableCommand {
 
     func run() throws {
         let session = try Session.open()
-        let priority = try pri.map(parsePriority)
+        let priority = try pri.map { try parsePriority($0, names: session.names) }
         let dueValue = try due.map(parseDue)
         let parentItem = try parent.map { try session.resolve([$0])[0] }
         // `rem ui Buy milk #home`: a word that starts with # is a tag.
@@ -228,7 +228,7 @@ struct Prio: ParsableCommand {
         abstract: "Change the priority (quadrant and rank) of items.",
         discussion: "Short form: rem m <priority> <ID>…")
 
-    @Argument(help: "Priority: a t name or digit.") var priority: String
+    @Argument(help: "Priority: a t name or digit, or a quadrant name (normal rank).") var priority: String
     @Argument(help: "Item IDs.") var ids: [String]
     @OptionGroup var after: GridAfter
 
@@ -237,8 +237,8 @@ struct Prio: ParsableCommand {
     }
 
     func run() throws {
-        let level = try parsePriority(priority)
         let session = try Session.open()
+        let level = try parsePriority(priority, names: session.names)
         let items = try session.resolve(ids)
         try session.repo.setPriority(items, to: level)
         if after.showGrid { return try after.showIfAsked(session) }

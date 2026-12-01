@@ -43,7 +43,8 @@ copies your open reminders one time.
 ## Features
 
 - **Eisenhower grid** — each item is in one quadrant, with a rank (high, normal, low) in it.
-  The `t` priorities (`ui`, `nui`, `uni`, `nuni`, or a digit 0–9) set both.
+  The `t` priorities (`ui`, `nui`, `uni`, `nuni`, or a digit 0–9) set both. A quadrant name
+  that you set (for example `Urgent`) sets the quadrant with the normal rank.
 - **Sub-items and tags** — an item can have sub-items to any depth. A `#tag` in a title adds
   the tag.
 - **Short IDs** — each item has a hex ID. Any unique prefix of 3 or more characters is
@@ -170,6 +171,11 @@ Priorities:
 | DELEGATE | urgent, not important | `unih` 7 | `uni` 8 | `unil` 9 |
 | ELIMINATE | not urgent or important | | `nuni` 0 | |
 
+A quadrant name is also a priority, case-insensitive: the title that you set (for example
+`Urgent`), the default title (`DO`) or the raw name (`do`). It sets the normal rank, so
+`rem m Urgent a28` is the same as `rem m ui a28`. A title cannot be a `t` priority, a digit or a
+`rem` command (`list`, `m`, ...).
+
 A new top-level item with no priority goes in DELEGATE with the normal rank. A new sub-item goes
 in the quadrant of its parent.
 
@@ -265,7 +271,7 @@ when it is empty, and the completed items are in a Completed section at the end.
 
 | Action | How |
 | --- | --- |
-| Add | Tap **+** at the bottom. Type `#tag` in the title to add a tag, or start with a `t` priority (`ui Call the bank`). |
+| Add | Tap **+** at the bottom. Type `#tag` in the title to add a tag, or start with a `t` priority or a quadrant title that you set (`ui Call the bank`, `Urgent Call the bank`). The built-in names (`do`, `PLAN`, ...) stay in the title. |
 | Complete | Tap the circle, or swipe the row right. |
 | Delete | Swipe the row left and tap **Delete**. |
 | Change the priority | Swipe the row left and tap **Priority**, touch and hold the row, or tap the row and use the pickers. |

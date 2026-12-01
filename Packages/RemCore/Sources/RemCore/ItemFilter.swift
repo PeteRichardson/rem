@@ -114,13 +114,14 @@ public extension Item {
 }
 
 public extension NewItem {
-    /// Quick-entry text, as `rem` reads it: "ui Call the bank #home". A first word that is a
-    /// `t` priority sets the priority (when more words follow), and each word that starts
-    /// with # is a tag.
-    init(quickEntry text: String) {
+    /// Quick-entry text: "ui Call the bank #home". A first word that is a `t` priority or a
+    /// title that the user set (`names`) sets the priority, when more words follow. A title
+    /// sets the normal rank. The built-in names (do, PLAN, ...) stay in the title, so that
+    /// "Plan the trip" keeps its first word. Each word that starts with # is a tag.
+    init(quickEntry text: String, names: QuadrantNames) {
         var words = text.split(whereSeparator: \.isWhitespace).map(String.init)
         var priority: TPriority?
-        if words.count > 1, let first = TPriority(name: words[0]) {
+        if words.count > 1, let first = names.priority(argument: words[0], builtInNames: false) {
             priority = first
             words.removeFirst()
         }

@@ -17,7 +17,7 @@ struct PrintCommand: AsyncParsableCommand {
 
     @Argument(help: "Item IDs.") var ids: [String] = []
     @Option(help: "All items with this tag, under one heading.") var tag: String?
-    @Option(help: "The items of one quadrant: do, plan, delegate or eliminate.") var quadrant: String?
+    @Option(help: "The items of one quadrant: its name, or do, plan, delegate or eliminate.") var quadrant: String?
     @Flag(help: "One heading for each tag.") var tags = false
     @Flag(help: "Show a preview in the terminal (iTerm2), do not print.") var preview = false
     @Flag(help: "Write the ZPL to stdout, do not print.") var zpl = false

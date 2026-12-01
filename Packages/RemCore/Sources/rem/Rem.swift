@@ -16,9 +16,11 @@ struct Rem: AsyncParsableCommand {
           PLAN       not urgent, important    nuih 4  nui 5   nuil 6
           DELEGATE   urgent, not important    unih 7  uni 8   unil 9
           ELIMINATE  not urgent or important  nuni 0
+        A quadrant name (as `rem config quadrant` shows it) is also a priority. It sets the
+        normal rank: if DO is named Urgent, `rem m Urgent a28` is the same as `rem m ui a28`.
 
         `t` short forms:
-          rem ui Change Netflix password   add an item
+          rem ui Change Netflix password   add an item (or: rem <quadrant name> ...)
           rem c 9d2                        complete
           rem d 9d2                        delete
           rem m uni a28                    change priority
@@ -35,7 +37,7 @@ struct Rem: AsyncParsableCommand {
     )
 
     static func main() async {
-        let arguments = TAliases.rewrite(Array(CommandLine.arguments.dropFirst()))
+        let arguments = TAliases.rewrite(Array(CommandLine.arguments.dropFirst()), names: Session.quadrantNames)
         // An open Rem app reloads when the CLI has saved a change.
         let saves = SaveWatch()
         defer { if saves.saved { StoreChangeSignal.post() } }
@@ -68,14 +70,19 @@ final class SaveWatch: @unchecked Sendable {
 enum TAliases {
     static let shortCommands = ["c": "done", "d": "delete", "m": "pri", "h": "--help"]
 
-    static func rewrite(_ arguments: [String]) -> [String] {
+    /// `names` reads the user's quadrant titles. It is called only when the first word is
+    /// not a command, an option or a `t` priority, so that most commands do not read them.
+    static func rewrite(_ arguments: [String], names: () -> QuadrantNames) -> [String] {
         guard let first = arguments.first else { return arguments }
         let rest = Array(arguments.dropFirst())
         if let command = shortCommands[first.lowercased()] {
             // As in `t`, the grid follows a change.
             return command == "--help" ? [command] : [command, "--show-grid"] + rest
         }
-        if TPriority(name: first) != nil, !rest.isEmpty {
+        guard !rest.isEmpty, !first.hasPrefix("-"), !QuadrantNames.commandNames.contains(first.lowercased()) else {
+            return arguments
+        }
+        if TPriority(name: first) != nil || names().priority(argument: first) != nil {
             return ["add", "--pri", first, "--show-grid", "--"] + rest
         }
         return arguments

@@ -119,14 +119,44 @@ struct ItemFilterTests {
 
 struct QuickEntryTests {
     @Test func priorityAndTags() {
-        let new = NewItem(quickEntry: "ui Call the bank #home")
+        let new = NewItem(quickEntry: "ui Call the bank #home", names: QuadrantNames())
         #expect(new.title == "Call the bank")
         #expect(new.quadrant == .doFirst && new.rank == .normal)
         #expect(new.tags == ["home"])
     }
 
     @Test func oneWordIsATitleNotAPriority() {
-        let new = NewItem(quickEntry: "ui")
+        let new = NewItem(quickEntry: "ui", names: QuadrantNames())
         #expect(new.title == "ui" && new.quadrant == nil)
+    }
+}
+
+/// Quick entry with the user's quadrant titles (#30).
+struct QuickEntryTitleTests {
+    let names = QuadrantNames.urgentHighNormalLow
+
+    @Test func aTitleSetsTheQuadrantWithTheNormalRank() {
+        let new = NewItem(quickEntry: "urgent Call the bank #home", names: names)
+        #expect(new.title == "Call the bank")
+        #expect(new.quadrant == .doFirst && new.rank == .normal)
+        #expect(new.tags == ["home"])
+    }
+
+    @Test func aTNameStillWorks() {
+        let new = NewItem(quickEntry: "nuih Book flights", names: names)
+        #expect(new.title == "Book flights")
+        #expect(new.quadrant == .plan && new.rank == .high)
+    }
+
+    @Test(arguments: ["Plan the trip", "Do the laundry", "delegate the report", "ELIMINATE ads"])
+    func aBuiltInNameStaysInTheTitle(_ text: String) {
+        let new = NewItem(quickEntry: text, names: names)
+        #expect(new.title == text)
+        #expect(new.quadrant == nil && new.rank == nil)
+    }
+
+    @Test func oneWordIsATitleNotAPriority() {
+        let new = NewItem(quickEntry: "Low", names: names)
+        #expect(new.title == "Low" && new.quadrant == nil)
     }
 }
