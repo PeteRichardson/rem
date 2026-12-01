@@ -76,11 +76,11 @@ func remCall<T>(_ body: () throws -> T) throws -> T {
     }
 }
 
-/// A priority argument: a `t` name or digit, or a quadrant name (`QuadrantNames.priority(argument:)`).
+/// A priority argument: a `t` name or digit, or a quadrant name with an optional + or - (`QuadrantNames.priority(argument:)`).
 func parsePriority(_ text: String, names: QuadrantNames) throws -> TPriority {
     guard let priority = names.priority(argument: text) else {
         let titles = Quadrant.allCases.map { names.title($0) }.joined(separator: ", ")
-        throw ValidationError("'\(text)' is not a priority. Use a quadrant name (\(titles)), or uih, ui, uil, nuih, nui, nuil, unih, uni, unil, nuni or 0-9.")
+        throw ValidationError("'\(text)' is not a priority. Use a quadrant name (\(titles)), with + or - for the high or low rank (\(names.title(.doFirst))+), or uih, ui, uil, nuih, nui, nuil, unih, uni, unil, nuni or 0-9.")
     }
     return priority
 }

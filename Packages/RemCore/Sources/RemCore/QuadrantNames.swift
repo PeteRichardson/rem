@@ -48,8 +48,11 @@ public struct QuadrantNames: Equatable, Sendable {
             if Self.commandNames.contains(lower) {
                 throw RemError.invalidArgument("'\(trimmed)' is a rem command. A quadrant title must not be one.")
             }
+            // A name with a sign is also a priority ("Urgent+", #31), so a title must not be
+            // another quadrant's name with a sign, nor that name without its sign.
             for other in Quadrant.allCases where other != quadrant {
-                if [other.rawValue, title(other).lowercased(), other.defaultTitle.lowercased()].contains(lower) {
+                let names = [other.rawValue, title(other).lowercased(), other.defaultTitle.lowercased()]
+                if names.contains(where: { Self.isName(lower, orSigned: $0) || Self.isName($0, orSigned: lower) }) {
                     throw RemError.invalidArgument("The \(title(other)) quadrant (\(other.rawValue)) uses the name '\(trimmed)'.")
                 }
             }
@@ -81,15 +84,32 @@ public struct QuadrantNames: Equatable, Sendable {
     }
 
     /// A priority argument, case-insensitive: a `t` name or digit ("uih", "2"); else a
-    /// quadrant name, which sets the normal rank, as "ui" does. The CLI accepts every
+    /// quadrant name, which sets the normal rank, as "ui" does. A `+` or `-` after the name
+    /// sets the high or low rank ("Urgent+"); ELIMINATE ignores it, as `t` does. An exact
+    /// name wins over a sign, so that a title such as "C++" is possible. The CLI accepts every
     /// quadrant argument (`quadrant(argument:)`). Quick entry sets `builtInNames` to false and
     /// accepts only the titles that the user set, so that "Plan the trip" keeps its first word.
     public func priority(argument: String, builtInNames: Bool = true) -> TPriority? {
         if let level = TPriority(name: argument) { return level }
-        let quadrant = builtInNames
-            ? quadrant(argument: argument)
-            : Quadrant.allCases.first { self[$0, .title]?.lowercased() == argument.lowercased() }
-        return quadrant.map { TPriority(quadrant: $0, rank: .normal) }
+        if let quadrant = quadrant(name: argument, builtInNames: builtInNames) {
+            return TPriority(quadrant: quadrant, rank: .normal)
+        }
+        guard let last = argument.last, let rank = Rank(sign: last),
+              let quadrant = quadrant(name: String(argument.dropLast()), builtInNames: builtInNames)
+        else { return nil }
+        return TPriority(quadrant: quadrant, rank: rank)
+    }
+
+    /// Every quadrant argument, or only the titles that the user set.
+    private func quadrant(name: String, builtInNames: Bool) -> Quadrant? {
+        if builtInNames { return quadrant(argument: name) }
+        let lower = name.lowercased()
+        return Quadrant.allCases.first { self[$0, .title]?.lowercased() == lower }
+    }
+
+    /// True when `text` is `name`, or `name` with a rank sign after it ("urgent+").
+    private static func isName(_ text: String, orSigned name: String) -> Bool {
+        text == name || (text.dropLast() == name && text.last.flatMap(Rank.init(sign:)) != nil)
     }
 }
 

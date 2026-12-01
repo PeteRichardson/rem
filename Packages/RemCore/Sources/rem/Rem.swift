@@ -18,6 +18,7 @@ struct Rem: AsyncParsableCommand {
           ELIMINATE  not urgent or important  nuni 0
         A quadrant name (as `rem config quadrant` shows it) is also a priority. It sets the
         normal rank: if DO is named Urgent, `rem m Urgent a28` is the same as `rem m ui a28`.
+        A + or - after the name sets the high or low rank: `Urgent+` is uih, `Urgent-` is uil.
 
         `t` short forms:
           rem ui Change Netflix password   add an item (or: rem <quadrant name> ...)

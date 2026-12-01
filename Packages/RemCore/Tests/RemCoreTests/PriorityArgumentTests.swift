@@ -35,7 +35,32 @@ struct PriorityArgumentTests {
         #expect(priority.rank == rank)
     }
 
-    @Test(arguments: ["Urgentx", "", "10", "f76"])
+    /// Issue #31: a `+` or `-` after any quadrant name sets the high or low rank.
+    @Test(arguments: [
+        ("Urgent+", TPriority.uih), ("urgent-", .uil), ("do+", .uih), ("PLAN-", .nuil),
+        ("High+", .nuih), ("Delegate-", .unil), ("normal+", .unih),
+    ])
+    func aSignAfterAQuadrantNameSetsTheRank(_ argument: String, _ expected: TPriority) {
+        #expect(names.priority(argument: argument) == expected)
+    }
+
+    /// ELIMINATE has one rank only, so the sign is ignored, as `t` does.
+    @Test(arguments: ["Low+", "eliminate-", "ELIMINATE+"])
+    func aSignAfterEliminateIsIgnored(_ argument: String) {
+        #expect(names.priority(argument: argument) == .nuni)
+    }
+
+    /// An exact title wins over a sign: with the title "C++", "C++" is that quadrant at the
+    /// normal rank, and "C+++" is its high rank.
+    @Test func anExactTitleWinsOverASign() {
+        var names = QuadrantNames()
+        names[.plan, .title] = "C++"
+        #expect(names.priority(argument: "c++") == .nui)
+        #expect(names.priority(argument: "C+++") == .nuih)
+        #expect(names.priority(argument: "C++-") == .nuil)
+    }
+
+    @Test(arguments: ["Urgentx", "", "10", "f76", "+", "-", "Urgent++", "Urgent+-", "ui+", "2-"])
     func anUnknownWordIsNotAPriority(_ argument: String) {
         #expect(names.priority(argument: argument) == nil)
     }

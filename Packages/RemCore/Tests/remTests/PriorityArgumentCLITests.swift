@@ -34,10 +34,20 @@ struct PriorityArgumentCLITests {
         #expect(QuadrantNames.commandNames == cli)
     }
 
-    @Test(arguments: [("Urgent", Quadrant.doFirst, Rank.normal), ("uil", .doFirst, .low), ("low", .eliminate, .normal)])
+    /// With a sign (#31): `Urgent+` is DO high; ELIMINATE ignores the sign.
+    @Test(arguments: [
+        ("Urgent", Quadrant.doFirst, Rank.normal), ("uil", .doFirst, .low), ("low", .eliminate, .normal),
+        ("Urgent+", .doFirst, .high), ("high-", .plan, .low), ("Low+", .eliminate, .normal),
+    ])
     func parsePriorityAcceptsATitleOrATName(_ text: String, _ quadrant: Quadrant, _ rank: Rank) throws {
         let priority = try parsePriority(text, names: Self.names)
         #expect(priority.quadrant == quadrant && priority.rank == rank)
+    }
+
+    /// Issue #31: `rem Urgent+ Call the bank` adds the item to DO with the high rank.
+    @Test func theShortFormAcceptsATitleWithASign() {
+        let arguments = TAliases.rewrite(["Urgent+", "Call"], names: { Self.names })
+        #expect(arguments == ["add", "--pri", "Urgent+", "--show-grid", "--", "Call"])
     }
 
     @Test func theErrorNamesTheTitles() {
@@ -47,6 +57,7 @@ struct PriorityArgumentCLITests {
         } catch {
             let message = "\(error)"
             #expect(message.contains("Urgent") && message.contains("Low") && message.contains("uih"))
+            #expect(message.contains("Urgent+"), "the error tells about the sign (#31)")
         }
     }
 }
