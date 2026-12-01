@@ -168,7 +168,7 @@ final class Workspace {
                                         calendar: repo.calendar)
         if roots.contains(where: { $0 === item }) { return roots }
         guard let parent = item.parent else { return [] }
-        return currentFilter.children(of: parent, sort: sort, now: repo.now(), calendar: repo.calendar)
+        return currentFilter.children(of: parent, now: repo.now(), calendar: repo.calendar)
     }
 
     /// Makes the item the last sub-item of the item above it.
@@ -194,8 +194,9 @@ final class Workspace {
         let level = siblings(of: item)
         guard let index = level.firstIndex(where: { $0 === item }) else { return nil }
         let target = up ? index - 1 : index + 1
-        // A move changes the manual order among the sub-items of one parent. Only a row that
-        // ties in the order shows the change; Done has its own order.
+        // A move changes the manual order among the sub-items of one parent. Sub-items show in
+        // manual order; a top-level row shows the change only when it ties in the order. Done
+        // has its own order.
         guard currentFilter.usesSort, level.indices.contains(target), level[target].parent === item.parent,
               sort.ties(item, level[target]) else { return nil }
         return (item, level[target])
@@ -266,23 +267,31 @@ final class Workspace {
         return true
     }
 
-    /// A drop between rows of one level: the dragged items go to that place.
-    func drop(_ ids: [String], at offset: Int, in level: [Item], parent: Item?) {
+    /// The top-level rows of the outline, in sections (see `ItemFilter.sections`).
+    var sections: [ItemSection] {
+        currentFilter.sections((try? repo.allItems()) ?? [], sort: sort, now: repo.now(), calendar: repo.calendar)
+    }
+
+    /// A drop between the top-level rows of one section, at `offset` in its rows. In a quadrant
+    /// section, the dragged items move there and get the priority of that place (see
+    /// `ItemRepository.drop`). Other sections do not take a drop between rows: there, a change
+    /// of manual order does not show.
+    @discardableResult
+    func drop(_ ids: [String], at offset: Int, in section: ItemSection) -> Bool {
+        guard let quadrant = section.quadrant else { return false }
+        let moved = draggedItems(ids)
+        guard !moved.isEmpty else { return false }
+        store.perform("Move to \(store.names.title(quadrant))") {
+            try $0.drop(moved, at: offset, in: quadrant, rows: section.items)
+        }
+        return true
+    }
+
+    /// A drop between sub-items of one parent: the dragged items go to that place.
+    func drop(_ ids: [String], at offset: Int, among level: [Item], of parent: Item) {
         let moved = draggedItems(ids)
         guard !moved.isEmpty else { return }
-        store.perform("Move") { repo in
-            // Before the row at `offset`, else after the last row, else under the parent.
-            let anchor = level.indices.contains(offset) ? level[offset] : nil
-            for item in moved where item !== anchor {
-                if let anchor {
-                    try repo.move(item, to: .before(anchor))
-                } else if let last = level.last, last !== item {
-                    try repo.move(item, to: .after(last))
-                } else {
-                    try repo.move(item, to: .under(parent))
-                }
-            }
-        }
+        store.perform("Move") { try $0.drop(moved, at: offset, among: level, of: parent) }
     }
 
     // MARK: - Print

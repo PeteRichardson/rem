@@ -4,7 +4,8 @@ import SwiftUI
 
 /// One row of the list: the complete button, the title, and a line with the rank, the due
 /// date, the tags and the sub-item count. A tap opens the details. Swipe right to complete,
-/// swipe left to delete or to change the priority, and touch and hold for all the actions.
+/// swipe left to delete or to change the priority, touch and hold for all the actions, and
+/// touch, hold and drag to move the item (see `SectionRows`).
 struct ItemRow: View {
     @Environment(PhoneStore.self) private var store
     let item: Item
@@ -49,6 +50,7 @@ struct ItemRow: View {
             }
             .tint(.orange)
         }
+        .draggable(item.uuid.uuidString)
         .contextMenu {
             ItemMenu(item: item)
         }

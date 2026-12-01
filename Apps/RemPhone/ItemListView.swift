@@ -3,7 +3,8 @@ import SwiftData
 import SwiftUI
 
 /// The main screen: the open items, and the items completed today, in the user's sort order.
-/// In the Priority order, each quadrant is a section.
+/// In the Priority order, each quadrant is a section, also when it is empty. The completed
+/// top-level items are in a Completed section at the end.
 struct ItemListView: View {
     @Environment(PhoneStore.self) private var store
     @Environment(\.undoManager) private var undoManager
@@ -14,24 +15,22 @@ struct ItemListView: View {
     var body: some View {
         @Bindable var store = store
         let now = Date()
-        let sections = sort.sections(ItemFilter.all.roots(items, sort: sort, now: now))
+        let sections = ItemFilter.all.sections(items, sort: sort, now: now)
+        // With no rows, the screen shows only "No Items", not four empty sections.
+        let isEmpty = sections.allSatisfy(\.items.isEmpty)
 
         NavigationStack(path: $store.path) {
             List {
-                ForEach(sections) { section in
+                ForEach(isEmpty ? [] : sections) { section in
                     Section {
-                        ForEach(section.items) { item in
-                            ItemNode(item: item, sort: sort, now: now)
-                        }
+                        SectionRows(section: section, now: now)
                     } header: {
-                        if let quadrant = section.quadrant {
-                            QuadrantHeader(quadrant: quadrant, openCount: section.items.count(where: { !$0.isCompleted }))
-                        }
+                        SectionHeader(section: section)
                     }
                 }
             }
             .overlay {
-                if sections.isEmpty {
+                if isEmpty {
                     ContentUnavailableView {
                         Label("No Items", systemImage: "checklist")
                     } description: {
@@ -86,50 +85,100 @@ struct ItemListView: View {
     }
 }
 
-/// A section header: the quadrant title in its color, and the number of open items.
-struct QuadrantHeader: View {
+/// The top-level rows of one section. Touch and hold a row, then drag it to a place in a
+/// quadrant section: the item moves there and gets the priority of that place. An empty
+/// quadrant section has a row to drop on. The other sections take no drop.
+struct SectionRows: View {
     @Environment(PhoneStore.self) private var store
-    let quadrant: Quadrant
-    let openCount: Int
+    let section: ItemSection
+    let now: Date
 
     var body: some View {
-        HStack {
-            Text(store.names.title(quadrant))
-                .font(.headline)
-                .foregroundStyle(quadrant.color)
-            Spacer()
-            if openCount > 0 {
-                Text("\(openCount)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        if section.quadrant != nil {
+            if section.items.isEmpty {
+                Text("Drag items here")
+                    .foregroundStyle(.tertiary)
+                    .dropDestination(for: String.self) { ids, _ in store.drop(ids, at: 0, in: section) }
+            } else {
+                rows.dropDestination(for: String.self) { ids, offset in
+                    store.drop(ids, at: offset, in: section)
+                }
             }
+        } else {
+            rows
         }
-        .textCase(nil)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(store.names.action(quadrant))
+    }
+
+    private var rows: some DynamicViewContent {
+        ForEach(section.items) { item in
+            ItemNode(item: item, showsQuadrant: section.quadrant == nil, now: now)
+        }
     }
 }
 
-/// A row and, under a disclosure triangle, its sub-items at every level.
+/// A section header: the quadrant title in its color and the number of rows, or "Completed".
+/// An age order shows all the open rows in one section with no title.
+struct SectionHeader: View {
+    @Environment(PhoneStore.self) private var store
+    let section: ItemSection
+
+    var body: some View {
+        switch section.kind {
+        case .quadrant(let quadrant):
+            HStack {
+                Text(store.names.title(quadrant))
+                    .font(.headline)
+                    .foregroundStyle(quadrant.color)
+                Spacer()
+                if !section.items.isEmpty {
+                    Text("\(section.items.count)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .textCase(nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(store.names.action(quadrant))
+        case .all:
+            EmptyView()
+        case .completed:
+            Text("Completed")
+                .font(.headline)
+                .textCase(nil)
+        }
+    }
+}
+
+/// A row and, under a disclosure triangle, its sub-items at every level. Each row can be
+/// dragged; a drop between sub-items moves items to that place.
 struct ItemNode: View {
+    @Environment(PhoneStore.self) private var store
     let item: Item
-    let sort: ItemSort
+    /// In a quadrant section, the header shows the quadrant; the rows do not.
+    let showsQuadrant: Bool
     let now: Date
     @State private var isExpanded = true
 
     var body: some View {
-        let children = ItemFilter.all.children(of: item, sort: sort, now: now)
+        let children = ItemFilter.all.children(of: item, now: now)
         if children.isEmpty {
-            ItemRow(item: item, showsQuadrant: sort != .priority, now: now)
+            row
         } else {
             DisclosureGroup(isExpanded: $isExpanded) {
                 ForEach(children) { child in
-                    ItemNode(item: child, sort: sort, now: now)
+                    ItemNode(item: child, showsQuadrant: showsQuadrant, now: now)
+                }
+                .dropDestination(for: String.self) { ids, offset in
+                    store.drop(ids, at: offset, among: children, of: item)
                 }
             } label: {
-                ItemRow(item: item, showsQuadrant: sort != .priority, now: now)
+                row
             }
         }
+    }
+
+    private var row: some View {
+        ItemRow(item: item, showsQuadrant: showsQuadrant, now: now)
     }
 }
 

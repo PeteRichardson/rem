@@ -318,6 +318,87 @@ public final class ItemRepository {
         try context.save()
     }
 
+    /// A drop of items between the open rows of one quadrant section, in the Priority order.
+    /// `rows` are the open top-level rows of the section, as it shows them, and `offset` is the
+    /// place of the drop in `rows`. The items move to `quadrant` and get a rank from the place:
+    ///
+    /// - the top edge of the section: high,
+    /// - the bottom edge: low,
+    /// - an empty section: normal,
+    /// - the middle of another section: normal,
+    /// - the middle of the items' own section: the rank of the row above, so the drop shows.
+    ///
+    /// A sub-item becomes a top-level item. An item under another of `items` moves with that
+    /// item and keeps its place. The manual order puts the items at the drop place, in the
+    /// order of `items`. One save, so one undo step.
+    public func drop(_ items: [Item], at offset: Int, in quadrant: Quadrant, rows: [Item]) throws {
+        let moved = Self.tops(of: items)
+        guard !moved.isEmpty else { return }
+        let isMoved = { (row: Item) in moved.contains { $0 === row } }
+        let others = rows.filter { !isMoved($0) }
+        // The drop place in `others`: the rows above the drop that do not move.
+        let slot = rows.prefix(max(0, offset)).count { !isMoved($0) }
+        let rank: Rank
+        if others.isEmpty {
+            rank = .normal
+        } else if slot == 0 {
+            rank = .high
+        } else if slot == others.count {
+            rank = .low
+        } else if moved.allSatisfy({ $0.parent == nil && $0.quadrant == quadrant }) {
+            rank = others[slot - 1].rank
+        } else {
+            rank = .normal
+        }
+
+        // The rows sort by rank, then by manual order. Put the items next to a row of their
+        // rank that is nearest to the drop place, so that they show there. In
+        // `firstOfRank..<afterRank`, every row has that rank.
+        let firstOfRank = others.firstIndex { $0.rank >= rank } ?? others.count
+        let afterRank = others.firstIndex { $0.rank > rank } ?? others.count
+        let at = min(max(slot, firstOfRank), afterRank)
+        var position: MovePosition
+        if at < afterRank {
+            position = .before(others[at])
+        } else if at > firstOfRank {
+            position = .after(others[at - 1])
+        } else {
+            position = .under(nil)
+        }
+        for item in moved {
+            item.quadrant = quadrant
+            item.rank = rank
+            try place(item, at: position)
+            position = .after(item)
+        }
+        try context.save()
+    }
+
+    /// A drop of items between the sub-items of `parent`. `level` is the sub-items as the
+    /// screen shows them (manual order), and `offset` is the place of the drop in `level`. The
+    /// items become sub-items of `parent` at that place, in the order of `items`, and keep
+    /// their priority. `parent` and its ancestors do not move. One save, so one undo step.
+    public func drop(_ items: [Item], at offset: Int, among level: [Item], of parent: Item) throws {
+        let moved = Self.tops(of: items).filter { $0 !== parent && !parent.hasAncestor($0) }
+        guard !moved.isEmpty else { return }
+        let isMoved = { (row: Item) in moved.contains { $0 === row } }
+        // Before the first row at or below the drop that does not move, else after the last
+        // row that does not move, else the only sub-items.
+        var position: MovePosition
+        if let below = level.dropFirst(max(0, offset)).first(where: { !isMoved($0) }) {
+            position = .before(below)
+        } else if let last = level.last(where: { !isMoved($0) }) {
+            position = .after(last)
+        } else {
+            position = .under(parent)
+        }
+        for item in moved {
+            try place(item, at: position)
+            position = .after(item)
+        }
+        try context.save()
+    }
+
     /// The open items at the level of `item`, in the order that the grid shows.
     private func openLevel(of item: Item, in grid: [Quadrant: [Item]]) -> [Item] {
         let level = if let parent = item.parent { visibleChildren(of: parent) } else { grid[item.quadrant] ?? [] }

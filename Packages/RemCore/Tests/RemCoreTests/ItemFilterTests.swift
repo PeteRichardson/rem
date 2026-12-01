@@ -55,7 +55,7 @@ struct ItemFilterTests {
         #expect(ItemFilter.tag("home").roots(items, now: f.clock, calendar: calendar).map(\.title) == ["Home"])
     }
 
-    @Test func aSortOrdersEachLevelOfEachView() throws {
+    @Test func aSortOrdersTheTopLevelOfEachView() throws {
         let f = try Fixture()
         let calendar = f.repo.calendar
         let parent = try f.add("Parent", .nuni, tags: ["home"])
@@ -69,12 +69,18 @@ struct ItemFilterTests {
             #expect(filter.roots(items, sort: .oldestFirst, now: f.clock, calendar: calendar).map(\.title)
                     == ["Parent", "Urgent"])
         }
-        #expect(ItemFilter.all.children(of: parent, sort: .priority, now: f.clock, calendar: calendar)
-                == [newChild, oldChild])
-        #expect(ItemFilter.all.children(of: parent, sort: .oldestFirst, now: f.clock, calendar: calendar)
-                == [oldChild, newChild])
-        #expect(ItemFilter.all.children(of: parent, sort: .newestFirst, now: f.clock, calendar: calendar)
-                == [newChild, oldChild])
+        // Sub-items are done in order: they stay in manual order, not in priority order.
+        #expect(ItemFilter.all.children(of: parent, now: f.clock, calendar: calendar) == [oldChild, newChild])
+    }
+
+    @Test func aCompletedSubItemKeepsItsPlace() throws {
+        let f = try Fixture()
+        let calendar = f.repo.calendar
+        let trip = try f.add("Trip", .ui)
+        let book = try f.add("Book", under: trip)
+        let pack = try f.add("Pack", under: trip)
+        try f.repo.complete(book)
+        #expect(ItemFilter.all.children(of: trip, now: f.clock, calendar: calendar) == [book, pack])
     }
 
     @Test func doneKeepsTheCompletionOrderWithASort() throws {
