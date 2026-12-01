@@ -68,3 +68,21 @@ struct QuadrantNamesTests {
         #expect(names.heading(.plan) == "Soon")
     }
 }
+
+/// A title is also a priority argument and a first CLI word, so it must have one meaning (#30).
+struct QuadrantTitleReservedTests {
+    /// `t` names and digits, and words that start a CLI command line.
+    @Test(arguments: ["ui", "NUNI", "uih", "2", "0", "list", "Add", "pri", "m", "c", "d", "h", "help", "config"])
+    func setRejectsAReservedWordAsATitle(_ title: String) {
+        var names = QuadrantNames()
+        #expect(throws: RemError.self) { try names.set(title, .plan, .title) }
+        #expect(!names.isCustom(.plan, .title))
+    }
+
+    @Test func headingsAndActionsCanUseReservedWords() throws {
+        var names = QuadrantNames()
+        try names.set("list", .doFirst, .heading)
+        try names.set("ui", .doFirst, .action)
+        #expect(names.heading(.doFirst) == "list")
+    }
+}

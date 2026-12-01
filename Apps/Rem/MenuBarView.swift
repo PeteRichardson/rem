@@ -57,7 +57,7 @@ struct MenuBarView: View {
     }
 
     private func add() {
-        let values = NewItem(quickEntry: text)
+        let values = NewItem(quickEntry: text, names: store.names)
         guard !values.title.isEmpty else { return }
         if store.perform("Add Item", { try $0.add(values, parent: nil) }) != nil { text = "" }
     }

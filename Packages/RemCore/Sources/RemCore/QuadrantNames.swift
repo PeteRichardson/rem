@@ -18,6 +18,14 @@ public struct QuadrantNames: Equatable, Sendable {
 
     public init() {}
 
+    /// The words that can start a `rem` command line: the subcommands, `help` and the `t`
+    /// short commands. A title is not allowed to be one of them, because `rem <title> <words>`
+    /// adds an item. The CLI tests check that this list matches the CLI.
+    public static let commandNames: Set<String> = [
+        "grid", "list", "add", "edit", "move", "pri", "tag", "tags", "done", "undone", "delete",
+        "print", "import", "config", "install", "help", "c", "d", "m", "h",
+    ]
+
     /// The user's text, or `nil` for the default. Setting `nil` resets to the default.
     public subscript(quadrant: Quadrant, text: QuadrantText) -> String? {
         get { custom[quadrant]?[text] }
@@ -34,6 +42,12 @@ public struct QuadrantNames: Equatable, Sendable {
         }
         if text == .title {
             let lower = trimmed.lowercased()
+            if TPriority(name: lower) != nil {
+                throw RemError.invalidArgument("'\(trimmed)' is a t priority. A quadrant title must not be one.")
+            }
+            if Self.commandNames.contains(lower) {
+                throw RemError.invalidArgument("'\(trimmed)' is a rem command. A quadrant title must not be one.")
+            }
             for other in Quadrant.allCases where other != quadrant {
                 if [other.rawValue, title(other).lowercased(), other.defaultTitle.lowercased()].contains(lower) {
                     throw RemError.invalidArgument("The \(title(other)) quadrant (\(other.rawValue)) uses the name '\(trimmed)'.")
@@ -64,6 +78,18 @@ public struct QuadrantNames: Equatable, Sendable {
         return Quadrant.allCases.first { $0.rawValue == lower }
             ?? Quadrant.allCases.first { title($0).lowercased() == lower }
             ?? Quadrant.allCases.first { $0.defaultTitle.lowercased() == lower }
+    }
+
+    /// A priority argument, case-insensitive: a `t` name or digit ("uih", "2"); else a
+    /// quadrant name, which sets the normal rank, as "ui" does. The CLI accepts every
+    /// quadrant argument (`quadrant(argument:)`). Quick entry sets `builtInNames` to false and
+    /// accepts only the titles that the user set, so that "Plan the trip" keeps its first word.
+    public func priority(argument: String, builtInNames: Bool = true) -> TPriority? {
+        if let level = TPriority(name: argument) { return level }
+        let quadrant = builtInNames
+            ? quadrant(argument: argument)
+            : Quadrant.allCases.first { self[$0, .title]?.lowercased() == argument.lowercased() }
+        return quadrant.map { TPriority(quadrant: $0, rank: .normal) }
     }
 }
 

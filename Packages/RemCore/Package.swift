@@ -42,5 +42,6 @@ let package = Package(
         ),
         .testTarget(name: "RemCoreTests", dependencies: ["RemCore"]),
         .testTarget(name: "RemPrintTests", dependencies: ["RemPrint", "RemCore"]),
+        .testTarget(name: "remTests", dependencies: ["rem", "RemCore"]),
     ]
 )
