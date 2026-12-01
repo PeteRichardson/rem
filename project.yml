@@ -50,6 +50,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Rem
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # Apps/Rem/Assets.xcassets. The widget shows the icon of this app.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The embed script runs `swift build` in the package folder.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     postBuildScripts:
@@ -112,6 +114,8 @@ targets:
         # iPhone only for now; the iPad gets its own layout later.
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # Apps/RemPhone/Assets.xcassets.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   RemPhoneUITests:
     type: bundle.ui-testing
     platform: iOS
