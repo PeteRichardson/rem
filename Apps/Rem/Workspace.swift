@@ -177,14 +177,14 @@ final class Workspace {
         let level = siblings(of: item)
         guard let index = level.firstIndex(where: { $0 === item }), index > 0 else { return }
         let newParent = level[index - 1]
-        store.perform("Indent") { try $0.move(item, to: .under(newParent)) }
+        movingRows { store.perform("Indent") { try $0.move(item, to: .under(newParent)) } }
         collapsed.remove(newParent.uuid)
     }
 
     /// Makes the item the next sibling of its parent.
     func outdent() {
         guard let item = selectedItem, let parent = item.parent else { return }
-        store.perform("Outdent") { try $0.move(item, to: .after(parent)) }
+        movingRows { store.perform("Outdent") { try $0.move(item, to: .after(parent)) } }
     }
 
     /// The selected item, and the row on the screen that Move Up or Move Down passes. Nil when
@@ -207,12 +207,12 @@ final class Workspace {
 
     func moveUp() {
         guard let (item, neighbor) = moveTarget(up: true) else { return }
-        store.perform("Move Up") { try $0.move(item, to: .before(neighbor)) }
+        movingRows { store.perform("Move Up") { try $0.move(item, to: .before(neighbor)) } }
     }
 
     func moveDown() {
         guard let (item, neighbor) = moveTarget(up: false) else { return }
-        store.perform("Move Down") { try $0.move(item, to: .after(neighbor)) }
+        movingRows { store.perform("Move Down") { try $0.move(item, to: .after(neighbor)) } }
     }
 
     // MARK: - Priority
@@ -222,7 +222,9 @@ final class Workspace {
     func move(_ ids: Set<UUID>, to quadrant: Quadrant) -> Bool {
         let items = self.items(withUUIDs: ids)
         guard !items.isEmpty else { return false }
-        store.perform("Move to \(store.names.title(quadrant))") { try $0.moveToQuadrant(items, quadrant) }
+        movingRows {
+            store.perform("Move to \(store.names.title(quadrant))") { try $0.moveToQuadrant(items, quadrant) }
+        }
         return true
     }
 
@@ -230,11 +232,31 @@ final class Workspace {
     func changeRank(_ ids: Set<UUID>, up: Bool) {
         let items = self.items(withUUIDs: ids)
         guard !items.isEmpty else { return }
-        store.perform(up ? "Raise Rank" : "Lower Rank") { try $0.stepRank(items, up: up) }
+        movingRows { store.perform(up ? "Raise Rank" : "Lower Rank") { try $0.stepRank(items, up: up) } }
     }
 
     func moveToTopLevel(_ item: Item) {
-        store.perform("Move to Top Level") { try $0.move(item, to: .under(nil)) }
+        movingRows { store.perform("Move to Top Level") { try $0.move(item, to: .under(nil)) } }
+    }
+
+    /// Does a change that moves rows of the outline to other places. When a selected row
+    /// moves, the list on macOS can keep the old view of that row on the screen, over the row
+    /// at its new place. Thus the selection is empty while the list shows the change. SwiftUI
+    /// updates the list at the end of this pass of the run loop; a timer fires in a later
+    /// pass, so the selection comes back after the update. A selection that the user makes
+    /// in that time stays.
+    private func movingRows<T>(_ change: () -> T) -> T {
+        let kept = selection
+        guard !kept.isEmpty else { return change() }
+        selection = []
+        let result = change()
+        Timer.scheduledTimer(withTimeInterval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.selection.isEmpty else { return }
+                self.selection = kept
+            }
+        }
+        return result
     }
 
     // MARK: - Drag and drop
@@ -260,8 +282,10 @@ final class Workspace {
     func drop(_ ids: [String], onto target: Item) -> Bool {
         let moved = draggedItems(ids).filter { $0 !== target && !target.hasAncestor($0) }
         guard !moved.isEmpty else { return false }
-        store.perform("Move") { repo in
-            for item in moved { try repo.move(item, to: .under(target)) }
+        movingRows {
+            store.perform("Move") { repo in
+                for item in moved { try repo.move(item, to: .under(target)) }
+            }
         }
         collapsed.remove(target.uuid)
         return true
@@ -281,8 +305,10 @@ final class Workspace {
         guard let quadrant = section.quadrant else { return false }
         let moved = draggedItems(ids)
         guard !moved.isEmpty else { return false }
-        store.perform("Move to \(store.names.title(quadrant))") {
-            try $0.drop(moved, at: offset, in: quadrant, rows: section.items)
+        movingRows {
+            store.perform("Move to \(store.names.title(quadrant))") {
+                try $0.drop(moved, at: offset, in: quadrant, rows: section.items)
+            }
         }
         return true
     }
@@ -291,7 +317,7 @@ final class Workspace {
     func drop(_ ids: [String], at offset: Int, among level: [Item], of parent: Item) {
         let moved = draggedItems(ids)
         guard !moved.isEmpty else { return }
-        store.perform("Move") { try $0.drop(moved, at: offset, among: level, of: parent) }
+        movingRows { store.perform("Move") { try $0.drop(moved, at: offset, among: level, of: parent) } }
     }
 
     // MARK: - Print
