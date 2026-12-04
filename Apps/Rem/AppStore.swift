@@ -37,10 +37,12 @@ final class AppStore {
     /// No view shows this, so a change does not need to redraw anything.
     @ObservationIgnored private var inspectorLastShown = true
 
-    /// The window's undo manager. The context records its changes there.
+    /// The window's undo manager. `perform` records its Undo steps there. The context does
+    /// not get it: SwiftData's own Undo of a saved change does not hold (see `ItemUndo`).
     var undoManager: UndoManager? {
-        didSet { context.undoManager = undoManager }
+        didSet { history.manager = undoManager }
     }
+    @ObservationIgnored private let history: ItemUndo
 
     /// The context before the last reload. Views can still hold its items for a moment.
     @ObservationIgnored private var previousContext: ModelContext?
@@ -75,10 +77,15 @@ final class AppStore {
         self.container = container
         let context = Self.makeContext(container)
         self.context = context
-        repo = ItemRepository(context: context)
+        let repo = ItemRepository(context: context)
+        self.repo = repo
+        history = ItemUndo(repository: repo)
         if let openError { message = AppMessage(title: "Cannot Open the Store", text: openError) }
         _ = try? repo.mergeDuplicates()
         refreshSettings()
+        history.failure = { [weak self] title, error in
+            self?.message = AppMessage(title: title, text: error.localizedDescription)
+        }
         startObserving()
     }
 
@@ -90,33 +97,26 @@ final class AppStore {
 
     // MARK: - Changes
 
-    /// Runs `body` with the repository. An error shows as an alert.
+    /// Runs `body` with the repository, as one Undo step named `action`. An error shows as
+    /// an alert.
     @discardableResult
     func perform<T>(_ action: String, _ body: (ItemRepository) throws -> T) -> T? {
         do {
-            let result = try body(repo)
-            undoManager?.setActionName(action)
-            return result
+            return try history.record(action) { try body(repo) }
         } catch {
             message = AppMessage(title: "Cannot \(action)", text: error.localizedDescription)
             return nil
         }
     }
 
-    func save() {
-        do { try context.save() } catch {
-            message = AppMessage(title: "Cannot Save", text: error.localizedDescription)
-        }
-    }
-
-    /// Makes a new context, so that the views show the changes of other processes.
+    /// Makes a new context, so that the views show the changes of other processes. The Undo
+    /// steps stay: they find their items by `uuid` in the new context.
     func reload() {
         try? context.save()
-        undoManager?.removeAllActions()
         previousContext = context
         context = Self.makeContext(container)
-        context.undoManager = undoManager
         repo = ItemRepository(context: context)
+        history.repository = repo
         _ = try? repo.mergeDuplicates()
         refreshSettings()
         reloadWidgets()
@@ -163,28 +163,19 @@ final class AppStore {
     /// this write, so a failure shows no alert: the next window then uses the old state.
     func recordInspector(shown: Bool) {
         inspectorLastShown = shown
-        withoutUndo { try? repo.recordInspector(shown: shown) }
+        try? repo.recordInspector(shown: shown)
     }
 
-    /// A settings change shows an alert on an error, and is not on the window's undo stack.
+    /// A settings change shows an alert on an error. It does not go through `perform`, so it
+    /// is not on the window's undo stack: the user cannot see it there.
     private func settingsChange(_ errorTitle: String = "Cannot Change the Quadrant",
                                 _ body: (ItemRepository) throws -> Void) {
-        withoutUndo {
-            do {
-                try body(repo)
-            } catch {
-                message = AppMessage(title: errorTitle, text: error.localizedDescription)
-            }
+        do {
+            try body(repo)
+        } catch {
+            message = AppMessage(title: errorTitle, text: error.localizedDescription)
         }
         refreshSettings()
-    }
-
-    /// The user cannot see a settings change on the undo stack, so it is not put there.
-    private func withoutUndo(_ body: () -> Void) {
-        let undo = context.undoManager
-        context.undoManager = nil
-        defer { context.undoManager = undo }
-        body()
     }
 
     private func scheduleReload() {
@@ -216,12 +207,6 @@ final class AppStore {
         observers.append(center.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadWidgets() }
         })
-        // An undo changes the context; save it, as every other change is saved at once.
-        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.save() }
-            })
-        }
     }
 
     // MARK: - Reading

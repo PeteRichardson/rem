@@ -43,6 +43,11 @@ final class Workspace {
         self.defaults = defaults
         showInspector = store.inspectorShownInNewWindow
         sort = ItemSort.resolve(defaults: defaults)
+        observeUndo()
+    }
+
+    isolated deinit {
+        undoObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     /// Changes to the next order (⌃⌘S).
@@ -177,14 +182,14 @@ final class Workspace {
         let level = siblings(of: item)
         guard let index = level.firstIndex(where: { $0 === item }), index > 0 else { return }
         let newParent = level[index - 1]
-        movingRows { store.perform("Indent") { try $0.move(item, to: .under(newParent)) } }
+        movingRows("Indent") { try $0.move(item, to: .under(newParent)) }
         collapsed.remove(newParent.uuid)
     }
 
     /// Makes the item the next sibling of its parent.
     func outdent() {
         guard let item = selectedItem, let parent = item.parent else { return }
-        movingRows { store.perform("Outdent") { try $0.move(item, to: .after(parent)) } }
+        movingRows("Outdent") { try $0.move(item, to: .after(parent)) }
     }
 
     /// The selected item, and the row on the screen that Move Up or Move Down passes. Nil when
@@ -207,12 +212,12 @@ final class Workspace {
 
     func moveUp() {
         guard let (item, neighbor) = moveTarget(up: true) else { return }
-        movingRows { store.perform("Move Up") { try $0.move(item, to: .before(neighbor)) } }
+        movingRows("Move Up") { try $0.move(item, to: .before(neighbor)) }
     }
 
     func moveDown() {
         guard let (item, neighbor) = moveTarget(up: false) else { return }
-        movingRows { store.perform("Move Down") { try $0.move(item, to: .after(neighbor)) } }
+        movingRows("Move Down") { try $0.move(item, to: .after(neighbor)) }
     }
 
     // MARK: - Priority
@@ -222,9 +227,7 @@ final class Workspace {
     func move(_ ids: Set<UUID>, to quadrant: Quadrant) -> Bool {
         let items = self.items(withUUIDs: ids)
         guard !items.isEmpty else { return false }
-        movingRows {
-            store.perform("Move to \(store.names.title(quadrant))") { try $0.moveToQuadrant(items, quadrant) }
-        }
+        movingRows("Move to \(store.names.title(quadrant))") { try $0.moveToQuadrant(items, quadrant) }
         return true
     }
 
@@ -232,31 +235,74 @@ final class Workspace {
     func changeRank(_ ids: Set<UUID>, up: Bool) {
         let items = self.items(withUUIDs: ids)
         guard !items.isEmpty else { return }
-        movingRows { store.perform(up ? "Raise Rank" : "Lower Rank") { try $0.stepRank(items, up: up) } }
+        movingRows(up ? "Raise Rank" : "Lower Rank") { try $0.stepRank(items, up: up) }
     }
 
     func moveToTopLevel(_ item: Item) {
-        movingRows { store.perform("Move to Top Level") { try $0.move(item, to: .under(nil)) } }
+        movingRows("Move to Top Level") { try $0.move(item, to: .under(nil)) }
     }
 
-    /// Does a change that moves rows of the outline to other places. When a selected row
-    /// moves, the list on macOS can keep the old view of that row on the screen, over the row
-    /// at its new place. Thus the selection is empty while the list shows the change. SwiftUI
-    /// updates the list at the end of this pass of the run loop; a timer fires in a later
-    /// pass, so the selection comes back after the update. A selection that the user makes
-    /// in that time stays.
-    private func movingRows<T>(_ change: () -> T) -> T {
+    /// Does a change that moves rows of the outline to other places, with `store.perform`.
+    /// When a selected row moves, the list on macOS can keep the old view of that row on the
+    /// screen, over the row at its new place. Thus the selection is empty while the list shows
+    /// the change. The name of the action is kept, so that an Undo or Redo of it does the same.
+    @discardableResult
+    private func movingRows<T>(_ action: String, _ body: (ItemRepository) throws -> T) -> T? {
+        rowMoveActions.insert(action)
+        let restore = clearSelectionForMove()
+        defer { restore() }
+        return store.perform(action, body)
+    }
+
+    /// Names of the actions that moved rows, for the Undo and Redo of them.
+    @ObservationIgnored private var rowMoveActions: Set<String> = []
+    @ObservationIgnored private var undoObservers: [NSObjectProtocol] = []
+    /// Puts back the selection of an Undo or Redo of a row move.
+    @ObservationIgnored private var restoreAfterUndo: (() -> Void)?
+
+    /// Empties the selection. The function that it gives puts the selection back after the
+    /// list has shown the change: SwiftUI updates the list at the end of this pass of the run
+    /// loop, and a timer fires in a later pass. A selection that the user makes in that time
+    /// stays.
+    private func clearSelectionForMove() -> () -> Void {
         let kept = selection
-        guard !kept.isEmpty else { return change() }
+        guard !kept.isEmpty else { return {} }
         selection = []
-        let result = change()
-        Timer.scheduledTimer(withTimeInterval: 0, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.selection.isEmpty else { return }
-                self.selection = kept
+        return {
+            Timer.scheduledTimer(withTimeInterval: 0, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.selection.isEmpty else { return }
+                    self.selection = kept
+                }
             }
         }
-        return result
+    }
+
+    /// An Undo or Redo of a row move moves rows too. Other Undo and Redo actions, for example
+    /// of typing in a title, keep the selection.
+    private func observeUndo() {
+        let center = NotificationCenter.default
+        for (name, isUndo) in [(Notification.Name.NSUndoManagerWillUndoChange, true),
+                               (.NSUndoManagerWillRedoChange, false)] {
+            undoObservers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                guard let manager = note.object as? UndoManager else { return }
+                MainActor.assumeIsolated {
+                    guard let self, manager === self.store.undoManager,
+                          self.rowMoveActions.contains(isUndo ? manager.undoActionName : manager.redoActionName)
+                    else { return }
+                    self.restoreAfterUndo = self.clearSelectionForMove()
+                }
+            })
+        }
+        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            undoObservers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let restore = self.restoreAfterUndo else { return }
+                    self.restoreAfterUndo = nil
+                    restore()
+                }
+            })
+        }
     }
 
     // MARK: - Drag and drop
@@ -282,10 +328,8 @@ final class Workspace {
     func drop(_ ids: [String], onto target: Item) -> Bool {
         let moved = draggedItems(ids).filter { $0 !== target && !target.hasAncestor($0) }
         guard !moved.isEmpty else { return false }
-        movingRows {
-            store.perform("Move") { repo in
-                for item in moved { try repo.move(item, to: .under(target)) }
-            }
+        movingRows("Move") { repo in
+            for item in moved { try repo.move(item, to: .under(target)) }
         }
         collapsed.remove(target.uuid)
         return true
@@ -305,10 +349,8 @@ final class Workspace {
         guard let quadrant = section.quadrant else { return false }
         let moved = draggedItems(ids)
         guard !moved.isEmpty else { return false }
-        movingRows {
-            store.perform("Move to \(store.names.title(quadrant))") {
-                try $0.drop(moved, at: offset, in: quadrant, rows: section.items)
-            }
+        movingRows("Move to \(store.names.title(quadrant))") {
+            try $0.drop(moved, at: offset, in: quadrant, rows: section.items)
         }
         return true
     }
@@ -317,7 +359,7 @@ final class Workspace {
     func drop(_ ids: [String], at offset: Int, among level: [Item], of parent: Item) {
         let moved = draggedItems(ids)
         guard !moved.isEmpty else { return }
-        movingRows { store.perform("Move") { try $0.drop(moved, at: offset, among: level, of: parent) } }
+        movingRows("Move") { try $0.drop(moved, at: offset, among: level, of: parent) }
     }
 
     // MARK: - Print

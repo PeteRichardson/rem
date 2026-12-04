@@ -38,11 +38,14 @@ final class PhoneStore {
 
     var context: ModelContext { container.mainContext }
 
-    /// The window's undo manager (shake to undo). The context records its changes there.
+    /// The window's undo manager (shake to undo). `perform` records its Undo steps there. The
+    /// context does not get it: SwiftData's own Undo of a saved change does not hold (see
+    /// `ItemUndo`).
     var undoManager: UndoManager? {
-        get { context.undoManager }
-        set { context.undoManager = newValue }
+        get { history.manager }
+        set { history.manager = newValue }
     }
+    @ObservationIgnored private let history: ItemUndo
 
     init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         let location: StoreLocation
@@ -68,7 +71,11 @@ final class PhoneStore {
             container = try! RemStore.makeContainer(.inMemory)
         }
         repo = ItemRepository(context: container.mainContext)
+        history = ItemUndo(repository: repo)
         if let openError { message = AppMessage(title: "Cannot Open the Store", text: openError) }
+        history.failure = { [weak self] title, error in
+            self?.message = AppMessage(title: title, text: error.localizedDescription)
+        }
         afterImport()
         startObserving()
     }
@@ -79,9 +86,7 @@ final class PhoneStore {
     @discardableResult
     func perform<T>(_ action: String, _ body: (ItemRepository) throws -> T) -> T? {
         do {
-            let result = try body(repo)
-            undoManager?.setActionName(action)
-            return result
+            return try history.record(action) { try body(repo) }
         } catch {
             message = AppMessage(title: "Cannot \(action)", text: error.localizedDescription)
             return nil
@@ -213,12 +218,6 @@ final class PhoneStore {
         if new != names { names = new }
     }
 
-    private func save() {
-        do { try context.save() } catch {
-            message = AppMessage(title: "Cannot Save", text: error.localizedDescription)
-        }
-    }
-
     private func startObserving() {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSPersistentCloudKitContainer.eventChangedNotification,
@@ -228,11 +227,5 @@ final class PhoneStore {
                   event.type == .import, event.endDate != nil, event.succeeded else { return }
             MainActor.assumeIsolated { self?.afterImport() }
         })
-        // An undo changes the context; save it, as every other change is saved at once.
-        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.save() }
-            })
-        }
     }
 }
